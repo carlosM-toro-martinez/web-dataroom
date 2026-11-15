@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Manual de la Bitácora de cambios y decisiones de pozos</title>
+<style>
+  @page { size: A4; margin: 16mm 14mm 18mm 14mm; }
+  :root { --ink:#16203a; --mute:#5b6784; --line:#dfe5f1; --blue:#2563d0; --soft:#f4f7fd; --orange:#e8670c; --green:#1f7a3f; --red:#c2300f; }
+  * { box-sizing: border-box; }
+  html { font-family: "Segoe UI", "Noto Sans", Arial, sans-serif; color: var(--ink); font-size: 10.2pt; line-height: 1.45; }
+  body { margin: 0; }
+  .eyebrow { font-family: Consolas, monospace; font-size: 8.8pt; letter-spacing: .18em; text-transform: uppercase; color: var(--blue); font-weight: 700; }
+  h1 { font-size: 32pt; line-height: 1.05; font-weight: 900; margin: 8px 0; letter-spacing: -.02em; }
+  h2 { font-size: 19pt; line-height: 1.15; font-weight: 800; margin: 2px 0 8px; letter-spacing: -.01em; break-after: avoid; }
+  h3 { font-size: 13pt; font-weight: 700; margin: 18px 0 6px; break-after: avoid; }
+  p { margin: 6px 0; }
+  .lead { color: var(--mute); font-size: 11.6pt; }
+  .sec { break-before: page; }
+  .box { border-radius: 12px; padding: 11px 15px; margin: 12px 0; break-inside: avoid; border: 1px solid; }
+  .box > b:first-child { display: block; font-weight: 800; margin-bottom: 2px; }
+  .info { background: #e8f0fc; border-color: #bdd1f1; } .info > b:first-child { color: #1f4aa0; }
+  .ok { background: #e7f5ec; border-color: #b4dcc2; } .ok > b:first-child { color: var(--green); }
+  .warn { background: #fde8e3; border-color: #f2b9ab; } .warn > b:first-child { color: var(--red); }
+  .note { background: #fff1e4; border-color: #f4bd8a; } .note > b:first-child { color: var(--orange); }
+  figure { margin: 10px 0; break-inside: avoid; }
+  figure img { max-width: 100%; max-height: 52mm; width: auto; border: 1px solid var(--line); border-radius: 10px; display: block; margin: 0 auto; }
+  figure.narrow img { max-height: 58mm; }
+  figure.wide img { max-height: 120mm; }
+  figure.tall img { max-height: 74mm; }
+  figcaption { text-align: center; }
+  figcaption { font-size: 9pt; color: var(--mute); margin-top: 4px; }
+  table { width: 100%; border-collapse: separate; border-spacing: 0; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; margin: 10px 0; font-size: 9.8pt; }
+  th { background: var(--soft); text-align: left; padding: 7px 10px; font-size: 8.8pt; text-transform: uppercase; letter-spacing: .06em; color: var(--mute); }
+  td { padding: 4.5px 10px; border-top: 1px solid var(--line); vertical-align: top; }
+  tr { break-inside: avoid; }
+  .chip { display: inline-block; border-radius: 99px; padding: 1px 9px; font-size: 8.8pt; font-weight: 700; white-space: nowrap; }
+  .g { background: #d9f2e2; color: #1f7a3f; } .r { background: #fbdada; color: #b4232f; } .a { background: #fde9cf; color: #a85a00; } .s { background: #e4e8f0; color: #4a5672; } .b { background: #d8ecfb; color: #1b5e93; }
+  ul, ol { margin: 6px 0 6px 20px; padding: 0; } li { margin: 3px 0; }
+  .cover { padding-top: 60mm; }
+  .cover .by { color: var(--mute); margin-top: 18px; }
+  .big { font-size: 15pt; font-weight: 800; }
+  .ex { border-left: 4px solid var(--blue); background: var(--soft); border-radius: 0 10px 10px 0; padding: 8px 14px; margin: 10px 0; break-inside: avoid; }
+  .ex b { color: var(--blue); }
+  .foot { color: var(--mute); font-size: 9pt; margin-top: 18px; }
+</style>
+</head>
+<body>
+
+<section class="cover">
+  <div class="eyebrow">Minera Marte · Sondajes</div>
+  <h1>Bitácora de cambios y decisiones de pozos</h1>
+  <p class="lead">Dónde dejar escrito qué se cambió en cada pozo y, sobre todo, por qué se tomó esa decisión. Incluye cómo se ve ahora el avance cuando se perfora más de lo estimado.</p>
+  <p class="by">Manual de usuario · Autor: <b>Ing. Carlos Mario Toro Martínez</b> · Noviembre 2026</p>
+  <div class="box info" style="margin-top:30px"><b>Para quién es</b>Para todo el equipo de <b style="display:inline">Perforación</b> y de <b style="display:inline">Geología</b> de Sondajes: cualquiera que tenga alguno de esos dos permisos puede ver y escribir en la bitácora.</div>
+  <div class="box note"><b>La idea en una frase</b>El sistema ya guarda <i>qué</i> se perforó. La bitácora guarda <i>por qué</i> se decidió así: más metros que lo estimado, un cambio de ángulo, un cambio de equipo, una pausa. Así, dentro de unos meses, cualquiera entiende el pozo sin tener que preguntar.</div>
+</section>
+
+<section class="sec">
+  <div class="eyebrow">1 · Entrar</div>
+  <h2>Dónde está la bitácora</h2>
+  <p>Hay dos formas de abrirla. Las dos llevan a la misma pantalla; la diferencia es que desde un pozo ya viene elegido ese pozo.</p>
+  <h3>Desde la lista de pozos (todos los pozos)</h3>
+  <p>Entra a <b>Sondajes</b>. Arriba a la derecha pulsa <b>Más acciones</b> y elige <b>Bitácora de cambios y decisiones</b>. Ahí puedes escoger el pozo o ver todos juntos.</p>
+  <figure class="narrow"><img src="img/menu.png"><figcaption>El menú «Más acciones» de la lista de pozos.</figcaption></figure>
+  <h3>Desde un pozo en particular</h3>
+  <p>Abre el pozo (por ejemplo 26DLP072). Arriba, junto a «Perforación / Geología», está el botón <b>Bitácora</b>. Se ve igual en la parte de Perforación y en la de Geología.</p>
+  <figure><img src="img/pozo_top.png"><figcaption>La página de un pozo. El botón «Bitácora» está arriba a la derecha.</figcaption></figure>
+</section>
+
+<section class="sec">
+  <div class="eyebrow">2 · Leer</div>
+  <h2>Qué muestra cada nota</h2>
+  <figure><img src="img/bitacora_con_nota.png"><figcaption>Una nota de ejemplo en la bitácora.</figcaption></figure>
+  <table>
+    <tr><th style="width:28%">Parte de la nota</th><th>Qué significa</th></tr>
+    <tr><td><b>Etiquetas de arriba</b></td><td>El pozo, el tipo de cambio y la fecha en que se tomó la decisión.</td></tr>
+    <tr><td><b>Título</b></td><td>La decisión en una línea.</td></tr>
+    <tr><td><b>Antes → Después</b></td><td>El valor que había y el que quedó (por ejemplo 250 m → 301.5 m), y a qué profundidad pasó. Es opcional.</td></tr>
+    <tr><td><b>Qué se cambió o se hizo</b></td><td>Lo que ocurrió, contado con hechos.</td></tr>
+    <tr><td><b>Por qué se decidió</b></td><td>El motivo. Es la parte más importante de la nota.</td></tr>
+    <tr><td><b>Línea de abajo</b></td><td>Quién lo decidió o autorizó (si se anotó), quién la registró en el sistema, cuándo, y si alguien la editó después.</td></tr>
+  </table>
+  <h3>Buscar y filtrar</h3>
+  <ul>
+    <li><b>Pozo</b>: elige un pozo para ver solo sus notas, o «Todos los pozos».</li>
+    <li><b>Tipo de cambio</b>: filtra por profundidad, trayectoria, ubicación, equipo, geología, muestreo, programa u otro.</li>
+    <li>Las notas salen de la más reciente a la más antigua.</li>
+  </ul>
+  <h3>Tipos de cambio</h3>
+  <table>
+    <tr><th style="width:26%">Tipo</th><th>Úsalo cuando…</th></tr>
+    <tr><td><span class="chip b">Profundidad</span></td><td>Se perforó más o menos de lo estimado.</td></tr>
+    <tr><td><span class="chip b">Trayectoria</span></td><td>Cambió el azimut o la inclinación.</td></tr>
+    <tr><td><span class="chip b">Ubicación</span></td><td>Se movió la plataforma o el collar del pozo.</td></tr>
+    <tr><td><span class="chip b">Equipo y método</span></td><td>Cambió el diámetro, el método, la máquina o el revestimiento.</td></tr>
+    <tr><td><span class="chip b">Geología</span></td><td>Un hallazgo geológico motivó un cambio.</td></tr>
+    <tr><td><span class="chip b">Muestreo</span></td><td>Cambió cómo se toman o se envían las muestras.</td></tr>
+    <tr><td><span class="chip b">Programa y plazos</span></td><td>Hubo una pausa, un cambio de prioridad o una reprogramación.</td></tr>
+    <tr><td><span class="chip s">Otro</span></td><td>Cualquier otra decisión que valga la pena dejar escrita.</td></tr>
+  </table>
+</section>
+
+<section class="sec">
+  <div class="eyebrow">3 · Escribir</div>
+  <h2>Cómo crear una nota</h2>
+  <ol>
+    <li>Abre la bitácora y pulsa <b>Nueva nota</b>. Se abre el formulario dentro de la misma ventana.</li>
+    <li>Elige el <b>pozo</b> (si abriste la bitácora desde un pozo, ya viene fijo).</li>
+    <li>Revisa la <b>fecha de la decisión</b> (viene con la de hoy) y elige el <b>tipo de cambio</b>.</li>
+    <li>Escribe el <b>título</b>, <b>qué se cambió o se hizo</b> y <b>por qué se tomó la decisión</b>.</li>
+    <li>Si quieres, llena <b>antes</b>, <b>después</b>, la <b>profundidad</b> y quién lo <b>decidió o autorizó</b>.</li>
+    <li>Pulsa <b>Guardar nota</b>. Aparece el aviso «Nota guardada en la bitácora» y la nota queda en la lista.</li>
+  </ol>
+  <figure class="tall"><img src="img/form_lleno.png"><figcaption>El formulario lleno con el ejemplo del pozo 26DLP072.</figcaption></figure>
+  <table>
+    <tr><th style="width:30%">Campo</th><th style="width:14%">Obligatorio</th><th>Para qué sirve</th></tr>
+    <tr><td><b>Pozo</b></td><td><span class="chip r">Sí</span></td><td>A qué pozo pertenece la nota.</td></tr>
+    <tr><td><b>Fecha de la decisión</b></td><td><span class="chip r">Sí</span></td><td>Cuándo se decidió (no cuándo la escribes).</td></tr>
+    <tr><td><b>Tipo de cambio</b></td><td><span class="chip r">Sí</span></td><td>Para poder filtrar después.</td></tr>
+    <tr><td><b>Título</b></td><td><span class="chip r">Sí</span></td><td>La decisión en una línea (hasta 160 letras).</td></tr>
+    <tr><td><b>Qué se cambió o se hizo</b></td><td><span class="chip r">Sí</span></td><td>Los hechos.</td></tr>
+    <tr><td><b>Por qué se tomó la decisión</b></td><td><span class="chip r">Sí</span></td><td>El motivo.</td></tr>
+    <tr><td><b>Antes / Después</b></td><td><span class="chip s">No</span></td><td>El valor anterior y el nuevo. Se escriben como texto libre, con su unidad (m, °, mm…).</td></tr>
+    <tr><td><b>A qué profundidad (m)</b></td><td><span class="chip s">No</span></td><td>En qué metro del pozo ocurrió.</td></tr>
+    <tr><td><b>Decidido / autorizado por</b></td><td><span class="chip s">No</span></td><td>Quién tomó o aprobó la decisión.</td></tr>
+  </table>
+  <h3>Si falta algo</h3>
+  <p>Si pulsas «Guardar nota» con campos obligatorios vacíos, el sistema no guarda nada y marca en rojo lo que falta.</p>
+  <figure class="tall"><img src="img/form_validacion.png"><figcaption>El formulario vacío: en rojo, lo que hay que completar.</figcaption></figure>
+</section>
+
+<section class="sec">
+  <div class="eyebrow">4 · Escribir bien</div>
+  <h2>Cómo redactar una buena nota</h2>
+  <p>Una nota sirve si alguien que no estuvo ahí puede entender lo que pasó. Cuenta el hecho en «Qué se cambió» y la razón en «Por qué».</p>
+
+  <div class="ex"><b>Profundidad</b> · Se profundizó el pozo de 250 m a 301.5 m<br>
+  <b>Qué se hizo:</b> Se continuó perforando 51.5 m más allá de la profundidad estimada en el programa.<br>
+  <b>Por qué:</b> La zona mineralizada seguía abierta a los 250 m; se cortó el pozo cuando salió de la estructura para confirmar su límite.</div>
+
+  <div class="ex"><b>Trayectoria</b> · Se corrigió la inclinación de 60° a 55° desde los 80 m<br>
+  <b>Qué se hizo:</b> A partir de los 80 m se redujo la inclinación 5°.<br>
+  <b>Por qué:</b> El control de desviación mostraba que el pozo se estaba yendo hacia abajo del objetivo.</div>
+
+  <div class="ex"><b>Programa y plazos</b> · Pozo detenido 3 días<br>
+  <b>Qué se hizo:</b> Se detuvo la perforación del 12 al 14 de noviembre.<br>
+  <b>Por qué:</b> Falta de agua en la plataforma por la helada.</div>
+
+  <div class="box ok"><b>Buenas costumbres</b>
+  <ul>
+    <li>Escribe la nota el mismo día de la decisión, mientras se recuerda el motivo.</li>
+    <li>Pon la unidad en «Antes» y «Después» (<i>250 m</i>, no solo <i>250</i>).</li>
+    <li>Si la decisión la tomó o la aprobó alguien, anótalo en «Decidido / autorizado por».</li>
+    <li>Un cambio, una nota. Si hubo tres cambios, son tres notas: así se pueden filtrar.</li>
+  </ul></div>
+  <div class="box note"><b>Los números de «Antes» y «Después» son texto libre</b>El sistema no los convierte ni los suma; se muestran tal como los escribes. Para que la lectura sea uniforme, conviene usar siempre el mismo formato (por ejemplo, el punto decimal: 301.5 m).</div>
+</section>
+
+<section class="sec">
+  <div class="eyebrow">5 · Corregir</div>
+  <h2>Editar, eliminar y descargar</h2>
+  <h3>Editar una nota</h3>
+  <p>En la nota pulsa <b>Editar</b>. Se abre el mismo formulario con los datos; cámbialos y pulsa <b>Guardar nota</b>. La nota conserva quién la creó y suma «editado por» con el nombre de quien la modificó. El pozo de una nota no se puede cambiar: si la pusiste en el pozo equivocado, elimínala y créala de nuevo en el correcto.</p>
+  <h3>Eliminar una nota</h3>
+  <p>Pulsa el icono del bote de basura. El sistema pregunta <b>«¿Eliminar esta nota?»</b>; pulsa <b>Sí, eliminar</b> para confirmar o <b>No</b> para dejarla como estaba.</p>
+  <figure><img src="img/eliminar_confirmar.png"><figcaption>La confirmación antes de eliminar.</figcaption></figure>
+  <div class="box warn"><b>Eliminar no se puede deshacer</b>Si solo hay un error de redacción, usa «Editar» en lugar de eliminar.</div>
+  <h3>Descargar a Excel</h3>
+  <p>Abajo a la izquierda, <b>Descargar (Excel/CSV)</b> baja las notas que estás viendo (respeta el pozo y el tipo que tengas filtrados). Incluye pozo, fecha, tipo, título, qué se hizo, por qué, antes, después, profundidad, quién decidió y quién registró. El archivo abre directo en Excel con las tildes bien.</p>
+  <h3>Desde un pozo</h3>
+  <figure><img src="img/pozo_bitacora.png"><figcaption>La bitácora abierta desde el pozo 26DLP072: el pozo ya viene fijo y solo muestra sus notas.</figcaption></figure>
+</section>
+
+<section class="sec">
+  <div class="eyebrow">6 · Metros perforados</div>
+  <h2>Cómo se ve ahora cuando se perfora más de lo estimado</h2>
+  <p>Antes, la barra de avance se detenía en 100 %: un pozo que justo llegó a lo estimado y uno que lo pasó por mucho se veían igual. Ahora el sistema muestra el avance real y avisa cuántos metros de más son. <b>Los números guardados no cambiaron</b>: solo cambió cómo se muestran.</p>
+
+  <h3>En la lista de pozos</h3>
+  <p>Hay una tarjeta nueva, <b>Metros perforados</b>, junto a «Metros programados». Si algún pozo se pasó, debajo aparece cuántos metros de más sumaron y en cuántos pozos (cada pozo se compara con su propio estimado, así un pozo corto no esconde a uno que se pasó).</p>
+  <figure class="wide"><img src="img/lista_stats.png" style="width:100%"><figcaption>«Metros perforados» y el aviso de metros sobre lo estimado.</figcaption></figure>
+  <p>En la tabla, la columna de avance cambia así cuando el pozo se pasó:</p>
+  <figure class="wide"><img src="img/fila_072.png" style="width:100%"><figcaption>El 26DLP072 tenía 250 m estimados y llegó a 301,5 m: 121 %. La barra se pone naranja, la rayita negra marca dónde estaba lo estimado y debajo dice cuántos metros de más.</figcaption></figure>
+  <table>
+    <tr><th style="width:30%">Qué ves</th><th>Qué significa</th></tr>
+    <tr><td>Barra <span class="chip b">azul</span></td><td>Aún no llega a lo estimado, o llegó justo.</td></tr>
+    <tr><td>Barra <span class="chip a">naranja</span> con rayita negra</td><td>Se pasó de lo estimado. La rayita es el punto estimado y el porcentaje es mayor a 100 %.</td></tr>
+    <tr><td>«+51,5 m más de lo estimado»</td><td>Los metros de diferencia contra lo estimado en el programa.</td></tr>
+  </table>
+
+  <h3>Dentro del pozo</h3>
+  <figure><img src="img/pozo_top.png"><figcaption>En la página del pozo: «estimado 250 m», avance 121 % y los metros de más.</figcaption></figure>
+  <p>En la pestaña <b>Geología</b>, la tarjeta «Profundidad reportada» también se pone naranja y dice cuántos metros pasó del estimado.</p>
+  <figure><img src="img/pozo_geologia.png"><figcaption>La parte de Geología del mismo pozo.</figcaption></figure>
+
+  <div class="box info"><b>De dónde sale la profundidad alcanzada</b>Es el mayor valor entre los <b>partes de perforación</b> y los <b>reportes geológicos</b> del pozo. Así, aunque falte un parte de perforación, la profundidad no queda en cero si geología ya reportó hasta dónde llegó.</div>
+  <div class="box ok"><b>Une las dos cosas</b>Cuando un pozo pasa de lo estimado, deja una nota de tipo <i>Profundidad</i> en la bitácora explicando por qué. La barra naranja muestra <i>cuánto</i> se pasó; la nota explica <i>por qué</i>.</div>
+</section>
+
+<section class="sec">
+  <div class="eyebrow">7 · Dudas</div>
+  <h2>Preguntas frecuentes</h2>
+  <table>
+    <tr><th style="width:36%">Qué pasa</th><th>Qué hacer</th></tr>
+    <tr><td>No veo «Bitácora de cambios y decisiones» en «Más acciones»</td><td>Tu rol no tiene permiso de Sondajes (Perforación) ni de Sondajes · Geología. Pídeselo al administrador desde «Roles y permisos».</td></tr>
+    <tr><td>Veo las notas pero no puedo editarlas o eliminarlas</td><td>Tu permiso es solo de lectura. Para editar hace falta el permiso «actualizar»; para eliminar, «eliminar».</td></tr>
+    <tr><td>Pulsé «Nueva nota» y no puedo guardar</td><td>Revisa los textos en rojo: pozo, título, qué se hizo y por qué son obligatorios y necesitan al menos 3 letras.</td></tr>
+    <tr><td>Puse la nota en otro pozo</td><td>Elimínala y créala en el pozo correcto; una nota no se puede mover.</td></tr>
+    <tr><td>Un pozo muestra más de 100 % y creo que está mal</td><td>Compara con los partes de perforación y los reportes geológicos del pozo: el avance es el mayor «hasta» de ambos. Si un reporte tiene un «hasta» equivocado, corrígelo ahí y el avance se ajusta solo.</td></tr>
+    <tr><td>La bitácora dice «No se pudo cargar»</td><td>Revisa tu conexión. La bitácora necesita internet (a diferencia de los partes diarios, no se guarda en el dispositivo para usarse sin conexión).</td></tr>
+  </table>
+  <p class="foot">Elaborado por Ing. Carlos Mario Toro Martínez. Capturas tomadas del sistema el 15/11/2026 con datos de la base de pruebas; la nota de ejemplo no existe en producción. Si una pantalla cambia, este manual se actualiza.</p>
+</section>
+
+</body>
+</html>
