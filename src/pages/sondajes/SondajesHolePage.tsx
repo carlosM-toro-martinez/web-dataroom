@@ -10,6 +10,7 @@ import {
   Drill,
   Eye,
   Microscope,
+  NotebookPen,
   Pencil,
   Plus,
   Printer,
@@ -43,6 +44,7 @@ import {
 import { buildShiftReportHtml, printShiftReport } from "@/features/sondajes/lib/printShiftReport";
 import { HoleStatusBadge } from "@/features/sondajes/components/HoleStatus";
 import { ShiftReportFormModal } from "@/features/sondajes/components/ShiftReportFormModal";
+import { HoleNotesModal } from "@/features/sondajes/components/HoleNotesModal";
 import { SyncBar } from "@/features/sondajes/components/SyncBar";
 import { GeologyPanel } from "@/features/sondajes/components/geology/GeologyPanel";
 import {
@@ -83,6 +85,7 @@ export function SondajesHolePage() {
   const queueReport = useQueueShiftReportMutation();
   const deleteReport = useDeleteShiftReportMutation();
 
+  const [notesOpen, setNotesOpen] = useState(false);
   const [tab, setTab] = useState<"reports" | "incidents">("reports");
   const [form, setForm] = useState<{ open: boolean; report: ShiftReportView | null }>({ open: false, report: null });
   const [viewKey, setViewKey] = useState<string | null>(null);
@@ -234,6 +237,10 @@ export function SondajesHolePage() {
               ))}
             </div>
           ) : null}
+          <button type="button" className={secondaryButton} onClick={() => setNotesOpen(true)}>
+            <NotebookPen size={16} />
+            Bitácora
+          </button>
           {!showGeology && can("sondajes", "create") ? (
             <button type="button" className={`${primaryButton} px-5`} onClick={() => setForm({ open: true, report: null })}>
               <Plus size={17} />
@@ -349,6 +356,8 @@ export function SondajesHolePage() {
           onOpenReport={(incident) => setViewKey(incident.report.key)}
         />
       )}
+
+      <HoleNotesModal open={notesOpen} onClose={() => setNotesOpen(false)} holeId={hole.id} />
 
       <ShiftReportFormModal
         open={form.open}

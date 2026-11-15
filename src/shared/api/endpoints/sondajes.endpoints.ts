@@ -36,6 +36,9 @@ export const sondajesEndpoints = {
   photoById: (id: string) => `/api/drilling/photos/${id}`,
   photoRestore: (id: string) => `/api/drilling/photos/${id}/file`,
   geologyObservations: "/api/drilling/geology-observations",
+  holeNotes: "/api/drilling/hole-notes",
+  holeNotesByHole: (holeId: string) => `/api/drilling/holes/${holeId}/notes`,
+  holeNoteById: (id: string) => `/api/drilling/hole-notes/${id}`,
   photosIntegrity: "/api/drilling/photos-integrity",
   photoFile: (id: string, variant: "thumb" | "full") => `/api/drilling/photos/${id}/file?variant=${variant}`
 } as const;

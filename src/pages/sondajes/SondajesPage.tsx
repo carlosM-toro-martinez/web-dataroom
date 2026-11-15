@@ -13,6 +13,7 @@ import {
   FlaskConical,
   FolderKanban,
   FolderPlus,
+  NotebookPen,
   Microscope,
   Layers,
   LifeBuoy,
@@ -58,6 +59,7 @@ import { useShiftReportsSync } from "@/features/sondajes/hooks/useShiftReportsSy
 import { useGeologySync } from "@/features/sondajes/hooks/useGeology";
 import { GeologyImportModal, describeImport } from "@/features/sondajes/components/geology/GeologyImportModal";
 import { useAuth } from "@/features/auth/context/AuthContext";
+import { HoleNotesModal } from "@/features/sondajes/components/HoleNotesModal";
 import {
   Modal,
   dangerButton,
@@ -142,6 +144,7 @@ export function SondajesPage() {
   const [backupOpen, setBackupOpen] = useState(false);
   const [restoreOpen, setRestoreOpen] = useState(false);
   const [observationsOpen, setObservationsOpen] = useState(false);
+  const [notesOpen, setNotesOpen] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmState>(null);
   const [statusSavingId, setStatusSavingId] = useState<string | null>(null);
 
@@ -293,6 +296,7 @@ export function SondajesPage() {
                 : []),
               ...(canDrilling ? [{ key: "personnel", label: "Personal", icon: <Users size={16} />, onClick: () => setPersonnelOpen(true) }] : []),
               ...(canDrilling ? [{ key: "backup", label: "Respaldo de partes", icon: <ClipboardList size={16} />, onClick: () => setBackupOpen(true) }] : []),
+              ...(canDrilling || canGeology ? [{ key: "notes", label: "Bitácora de cambios y decisiones", icon: <NotebookPen size={16} />, onClick: () => setNotesOpen(true) }] : []),
               ...(can("geologiaSondajes") ? [{ key: "observations", label: "Revisar observaciones geológicas", icon: <ClipboardList size={16} />, onClick: () => setObservationsOpen(true) }] : []),
               ...(can("geologiaSondajes", "update") ? [{ key: "restore", label: "Restaurar imágenes perdidas", icon: <LifeBuoy size={16} />, onClick: () => setRestoreOpen(true) }] : []),
               ...(canCreate ? [{ key: "import", label: "Importar Excel", icon: <FileSpreadsheet size={16} />, onClick: () => setImportOpen(true) }] : [])
@@ -567,6 +571,7 @@ export function SondajesPage() {
           }}
         />
       ) : null}
+      {canDrilling || canGeology ? <HoleNotesModal open={notesOpen} onClose={() => setNotesOpen(false)} /> : null}
       {can("geologiaSondajes", "update") ? <RestorePhotosModal open={restoreOpen} onClose={() => setRestoreOpen(false)} /> : null}
       {canDrilling ? (
         <ShiftReportsBackupModal
