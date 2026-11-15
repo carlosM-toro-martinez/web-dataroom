@@ -232,7 +232,12 @@ export function GeologyPanel({ hole, campaign }: { hole: DrillingHole; campaign?
           </div>
         </div>
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <Stat label="Profundidad reportada" value={lastReport ? `${fmt(lastReport.toDepth)} m` : "—"} tone="text-[var(--color-primary)]" />
+          <Stat
+            label="Profundidad reportada"
+            value={lastReport ? `${fmt(lastReport.toDepth)} m` : "—"}
+            tone={lastReport && hole.plannedDepth && lastReport.toDepth > hole.plannedDepth + 0.05 ? "text-amber-600" : "text-[var(--color-primary)]"}
+            {...(lastReport && hole.plannedDepth && lastReport.toDepth > hole.plannedDepth + 0.05 ? { note: `+${fmt(lastReport.toDepth - hole.plannedDepth)} m sobre lo estimado (${fmt(hole.plannedDepth)} m)` } : {})}
+          />
           <Stat label="Reportes" value={String(reports.length)} />
           <Stat label="Logueado hasta" value={logSummary.intervals ? `${fmt(logSummary.loggedTo)} m` : "—"} />
           <Stat label="Fotografías" value={String(photos.length)} />

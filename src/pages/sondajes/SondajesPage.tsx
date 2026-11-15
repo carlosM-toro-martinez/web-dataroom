@@ -59,6 +59,7 @@ import { useShiftReportsSync } from "@/features/sondajes/hooks/useShiftReportsSy
 import { useGeologySync } from "@/features/sondajes/hooks/useGeology";
 import { GeologyImportModal, describeImport } from "@/features/sondajes/components/geology/GeologyImportModal";
 import { useAuth } from "@/features/auth/context/AuthContext";
+import { DepthBar } from "@/features/sondajes/components/DepthBar";
 import { HoleNotesModal } from "@/features/sondajes/components/HoleNotesModal";
 import {
   Modal,
@@ -102,6 +103,11 @@ function countByStatus(holes: DrillingHole[]) {
 
 function sumPlanned(holes: DrillingHole[]) {
   return holes.reduce((sum, hole) => sum + (hole.plannedDepth ?? 0), 0);
+}
+
+// Metros realmente perforados (suma de lo avanzado en cada pozo), aunque superen lo programado.
+function sumDrilled(holes: DrillingHole[]) {
+  return holes.reduce((sum, hole) => sum + (hole.currentDepth ?? 0), 0);
 }
 
 export function SondajesPage() {
@@ -271,12 +277,21 @@ export function SondajesPage() {
   };
 
   // ─── Render ────────────────────────────────────────────────────────────────
-  const stats = [
+  // Metros de más: lo perforado por encima de lo estimado, pozo por pozo (un pozo corto no compensa a uno que se pasó).
+  const overHoles = scopedHoles.filter((hole) => hole.plannedDepth && (hole.currentDepth ?? 0) > hole.plannedDepth + 0.05);
+  const overMeters = overHoles.reduce((sum, hole) => sum + (hole.currentDepth ?? 0) - (hole.plannedDepth ?? 0), 0);
+  const stats: Array<{ label: string; value: string; tone: string; note?: string }> = [
     { label: "Pozos", value: scopedHoles.length.toString(), tone: "text-[var(--color-on-surface)]" },
     { label: "Proyectados", value: String(statusCounts.PLANNED ?? 0), tone: "text-slate-500" },
     { label: "En proceso", value: String(statusCounts.DRILLING ?? 0), tone: "text-amber-600" },
     { label: "Terminados", value: String(statusCounts.COMPLETED ?? 0), tone: "text-emerald-600" },
-    { label: "Metros programados", value: formatMeters(sumPlanned(scopedHoles)), tone: "text-[var(--color-primary)]" }
+    { label: "Metros programados", value: formatMeters(sumPlanned(scopedHoles)), tone: "text-[var(--color-primary)]", note: "" },
+    {
+      label: "Metros perforados",
+      value: formatMeters(sumDrilled(scopedHoles)),
+      tone: "text-[var(--color-primary)]",
+      note: overHoles.length ? `+${formatMeters(overMeters)} sobre lo estimado en ${overHoles.length} ${overHoles.length === 1 ? "pozo" : "pozos"}` : ""
+    }
   ];
 
   return (
@@ -325,11 +340,12 @@ export function SondajesPage() {
       ) : null}
 
       {/* Indicadores */}
-      <section className="grid grid-cols-2 gap-3 md:grid-cols-5">
+      <section className="grid grid-cols-2 gap-3 md:grid-cols-6">
         {stats.map((stat) => (
-          <div key={stat.label} className={`${panelClass} px-4 py-3.5 ${stat.label === "Metros programados" ? "col-span-2 md:col-span-1" : ""}`}>
+          <div key={stat.label} className={`${panelClass} px-4 py-3.5`}>
             <p className="text-[10px] font-bold uppercase tracking-widest text-[var(--color-on-surface-variant)]">{stat.label}</p>
             <p className={`mt-1 text-2xl font-extrabold tabular-nums ${stat.tone}`}>{isLoading ? "—" : stat.value}</p>
+            {stat.note ? <p className="mt-0.5 text-[11px] font-semibold text-amber-600">{stat.note}</p> : null}
           </div>
         ))}
       </section>
@@ -443,7 +459,7 @@ export function SondajesPage() {
                         <td className="px-4 py-3 text-right font-mono tabular-nums">{formatNumber(hole.plannedDip, 0)}°</td>
                         <td className="px-4 py-3 text-right font-mono tabular-nums">{formatMeters(hole.plannedDepth)}</td>
                         <td className="px-4 py-3">
-                          <DepthProgress current={hole.currentDepth ?? 0} planned={hole.plannedDepth ?? null} />
+                          <DepthBar current={hole.currentDepth ?? 0} planned={hole.plannedDepth ?? null} />
                         </td>
                         <td className="px-4 py-3">
                           <HoleStatusMenu status={hole.status} disabled={statusSavingId === hole.id || !canUpdate} onChange={(status) => changeStatus(hole, status)} />
@@ -495,7 +511,7 @@ export function SondajesPage() {
                         </div>
                       ))}
                     </dl>
-                    <DepthProgress current={hole.currentDepth ?? 0} planned={hole.plannedDepth ?? null} />
+                    <DepthBar current={hole.currentDepth ?? 0} planned={hole.plannedDepth ?? null} />
                     <RowActions
                       holeId={hole.id}
                       openLabel={canDrilling ? "Partes diarios" : "Geología del pozo"}
@@ -924,21 +940,6 @@ function RowActions({
         </div>,
         document.body
       ) : null}
-    </div>
-  );
-}
-
-function DepthProgress({ current, planned }: { current: number; planned: number | null }) {
-  const percent = planned ? Math.min(100, (current / planned) * 100) : 0;
-  return (
-    <div className="min-w-[110px]">
-      <div className="flex items-baseline justify-between gap-2 font-mono text-[11px] tabular-nums">
-        <span className="font-semibold">{formatMeters(current)}</span>
-        <span className="text-[var(--color-on-surface-variant)]">{Math.round(percent)}%</span>
-      </div>
-      <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-[var(--color-surface-container-high)]">
-        <div className="h-full rounded-full bg-[var(--color-primary)]" style={{ width: `${percent}%` }} />
-      </div>
     </div>
   );
 }

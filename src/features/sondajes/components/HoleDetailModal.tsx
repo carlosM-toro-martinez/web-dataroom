@@ -2,6 +2,7 @@ import { ClipboardList, Compass, Drill, MapPin, Pencil } from "lucide-react";
 import { Link } from "react-router-dom";
 import type { ReactNode } from "react";
 import type { DrillingCampaign, DrillingHole, DrillingHoleStatus } from "@/features/sondajes/model/sondajes.schema";
+import { DepthBar } from "@/features/sondajes/components/DepthBar";
 import { HoleStatusMenu } from "@/features/sondajes/components/HoleStatus";
 import { Modal, SectionTitle, formatDate, formatMeters, formatNumber, primaryButton, secondaryButton } from "@/features/sondajes/components/ui";
 
@@ -34,7 +35,6 @@ export function HoleDetailModal({
   if (!hole) return null;
   const planned = hole.plannedDepth ?? null;
   const reached = hole.finalDepth ?? hole.currentDepth ?? null;
-  const progress = planned && reached ? Math.min(100, (reached / planned) * 100) : 0;
   const hasExecution = hole.east != null || hole.north != null || hole.finalDepth != null || hole.azimuth != null;
 
   return (
@@ -72,14 +72,9 @@ export function HoleDetailModal({
             </div>
           </div>
           <div className="min-w-[180px] flex-1 sm:max-w-xs">
-            <div className="flex items-baseline justify-between text-xs">
-              <span className="font-semibold text-[var(--color-on-surface-variant)]">Avance</span>
-              <span className="font-mono font-semibold">
-                {formatMeters(reached ?? 0)} / {formatMeters(planned)}
-              </span>
-            </div>
-            <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-[var(--color-surface-container-high)]">
-              <div className="h-full rounded-full bg-[var(--color-primary)] transition-all" style={{ width: `${progress}%` }} />
+            <span className="text-xs font-semibold text-[var(--color-on-surface-variant)]">Avance (estimado {formatMeters(planned)})</span>
+            <div className="mt-1">
+              <DepthBar current={reached ?? 0} planned={planned} />
             </div>
           </div>
         </div>

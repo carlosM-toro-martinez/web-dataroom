@@ -44,6 +44,7 @@ import {
 import { buildShiftReportHtml, printShiftReport } from "@/features/sondajes/lib/printShiftReport";
 import { HoleStatusBadge } from "@/features/sondajes/components/HoleStatus";
 import { ShiftReportFormModal } from "@/features/sondajes/components/ShiftReportFormModal";
+import { DepthBar } from "@/features/sondajes/components/DepthBar";
 import { HoleNotesModal } from "@/features/sondajes/components/HoleNotesModal";
 import { SyncBar } from "@/features/sondajes/components/SyncBar";
 import { GeologyPanel } from "@/features/sondajes/components/geology/GeologyPanel";
@@ -100,7 +101,6 @@ export function SondajesHolePage() {
   const openIncidents = incidents.filter((incident) => incident.status === "OPEN").length;
   const totals = summarizeReports(reports);
   const planned = hole?.plannedDepth ?? null;
-  const progress = planned ? Math.min(100, (totals.currentDepth / planned) * 100) : 0;
 
   // Guarda en la cola del dispositivo y, si hay conexión, sincroniza (igual que las muestras).
   async function persist(payload: ShiftReportPayload, target: ShiftReportView | null, messages: { ok: string; offline: string }) {
@@ -268,14 +268,11 @@ export function SondajesHolePage() {
           <div className="min-w-[220px] flex-1 sm:max-w-md">
             <div className="flex items-baseline justify-between">
               <span className="text-[10px] font-bold uppercase tracking-widest text-[var(--color-on-surface-variant)]">Profundidad</span>
-              <span className="font-mono text-sm font-bold">
-                {formatMeters(totals.currentDepth)} <span className="text-[var(--color-on-surface-variant)]">/ {formatMeters(planned)}</span>
-              </span>
+              <span className="font-mono text-xs text-[var(--color-on-surface-variant)]">estimado {formatMeters(planned)}</span>
             </div>
-            <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-[var(--color-surface-container-high)]">
-              <div className="h-full rounded-full bg-[var(--color-primary)] transition-all" style={{ width: `${progress}%` }} />
+            <div className="mt-1">
+              <DepthBar current={totals.currentDepth} planned={planned} size="lg" />
             </div>
-            <p className="mt-1 text-right text-xs text-[var(--color-on-surface-variant)]">{Math.round(progress)}% del objetivo</p>
           </div>
         </div>
         <div className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">

@@ -71,11 +71,12 @@ export function PhotoImage({
   return <div className={`${className} animate-pulse bg-[var(--color-surface-container-high)]`} />;
 }
 
-export function Stat({ label, value, tone = "" }: { label: string; value: string; tone?: string }) {
+export function Stat({ label, value, tone = "", note }: { label: string; value: string; tone?: string; note?: string }) {
   return (
     <div className="rounded-xl bg-[var(--color-surface-container-high)] px-3 py-2.5">
       <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--color-on-surface-variant)]">{label}</p>
       <p className={`mt-0.5 text-lg font-extrabold tabular-nums ${tone}`}>{value}</p>
+      {note ? <p className="text-[11px] font-semibold text-amber-600">{note}</p> : null}
     </div>
   );
 }
