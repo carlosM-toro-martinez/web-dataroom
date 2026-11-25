@@ -1,5 +1,6 @@
 import { Link, Navigate } from "react-router-dom";
-import { BarChart3, ClipboardList, Database, Drill, FileSpreadsheet, MapPinned, ShieldCheck, Users } from "lucide-react";
+import { BarChart3, ClipboardList, Database, FileSpreadsheet, MapPinned, ShieldCheck, Users } from "lucide-react";
+import { SondajesIcon } from "@/shared/ui/SondajesIcon";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { homePathFor } from "@/features/auth/lib/permissions";
 import { InternalHeader } from "@/shared/ui/InternalHeader";
@@ -45,7 +46,7 @@ export function DashboardPage() {
 
         {can(["sondajes", "geologiaSondajes"]) ? (
           <Link to="/sondajes" className={cardClassName}>
-            <Drill size={22} className="mb-4 text-[var(--color-primary)]" />
+            <SondajesIcon size={26} className="mb-4 text-[var(--color-primary)]" />
             <h2 className="text-lg font-bold">Sondajes</h2>
             <p className="mt-2 text-sm text-[var(--color-on-surface-variant)]">
               Programas de perforación por área y estado de cada pozo.

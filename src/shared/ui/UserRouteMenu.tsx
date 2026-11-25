@@ -1,9 +1,10 @@
+import type { ComponentType } from "react";
+import { SondajesIcon } from "@/shared/ui/SondajesIcon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   ChevronDown,
   ClipboardList,
-  Drill,
   FolderKanban,
   History,
   LayoutDashboard,
@@ -20,7 +21,7 @@ import { homePathFor, type PermissionModule } from "@/features/auth/lib/permissi
 type RouteItem = {
   label: string;
   to: string;
-  icon: typeof FolderKanban;
+  icon: ComponentType<{ size?: number; className?: string }>;
   permission?: PermissionModule | PermissionModule[];
   adminOnly?: boolean;
   dashboard?: boolean;
@@ -38,7 +39,7 @@ const SYSTEM_ROUTES: RouteItem[] = [
   {
     label: "Sondajes",
     to: "/sondajes",
-    icon: Drill,
+    icon: SondajesIcon,
     permission: ["sondajes", "geologiaSondajes"]
   },
   {

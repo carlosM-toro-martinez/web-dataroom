@@ -1,3 +1,4 @@
+import { SondajesIcon } from "@/shared/ui/SondajesIcon";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useNavigate } from "react-router-dom";
@@ -7,7 +8,6 @@ import {
   ClipboardList,
   CloudUpload,
   Compass,
-  Drill,
   Eye,
   FileSpreadsheet,
   FlaskConical,
@@ -535,7 +535,7 @@ export function SondajesPage() {
       {/* Próximamente */}
       <section className={`${panelClass} p-5`}>
         <div className="flex items-center gap-2">
-          <Drill size={16} className="text-[var(--color-primary)]" />
+          <SondajesIcon size={18} className="text-[var(--color-primary)]" />
           <h3 className="text-xs font-bold uppercase tracking-widest text-[var(--color-on-surface-variant)]">Próximamente en Sondajes</h3>
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -958,7 +958,7 @@ function EmptyState({ canCreate, onImport, onCreate }: { canCreate: boolean; onI
   return (
     <div className="flex flex-col items-center gap-4 px-6 py-14 text-center">
       <span className="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-[var(--color-primary)] text-[var(--color-on-primary)]">
-        <Drill size={28} />
+        <SondajesIcon size={32} />
       </span>
       <div>
         <h3 className="text-lg font-extrabold">Aún no hay programas de perforación</h3>

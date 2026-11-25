@@ -1,3 +1,5 @@
+import type { ComponentType } from "react";
+import { SondajesIcon } from "@/shared/ui/SondajesIcon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
@@ -5,7 +7,6 @@ import {
   BarChart3,
   ClipboardList,
   Database,
-  Drill,
   History,
   LayoutDashboard,
   MapPinned,
@@ -28,7 +29,7 @@ import { PAGE_CONTAINER } from "@/shared/ui/pageLayout";
 type MainRoute = {
   label: string;
   to: string;
-  icon: typeof LayoutDashboard;
+  icon: ComponentType<{ size?: number; className?: string }>;
   permission?: PermissionModule | PermissionModule[];
   adminOnly?: boolean;
   dashboard?: boolean;
@@ -40,7 +41,7 @@ const MAIN_ROUTES: MainRoute[] = [
   { label: "Inicio", to: "/dashboard", icon: LayoutDashboard, dashboard: true, group: "main" },
   { label: "Data Room", to: "/exploraciones-data-room", icon: Database, permission: "dataRoom", group: "main" },
   { label: "Muestras", to: "/exploraciones", icon: MapPinned, permission: ["exploracion", "produccion"], group: "main" },
-  { label: "Sondajes", to: "/sondajes", icon: Drill, permission: ["sondajes", "geologiaSondajes"], group: "main" },
+  { label: "Sondajes", to: "/sondajes", icon: SondajesIcon, permission: ["sondajes", "geologiaSondajes"], group: "main" },
   { label: "Análisis", to: "/analisis-muestras", icon: BarChart3, permission: ["analisisMuestras", "misAnalisisMuestras"], group: "main" },
   { label: "Trabajadores", to: "/trabajadores", icon: Users, permission: "usuarios", group: "admin" },
   { label: "Roles y permisos", to: "/roles", icon: ShieldCheck, permission: "usuarios", group: "admin" },
