@@ -4,6 +4,11 @@ import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '@/features/auth/context/AuthContext';
 import { UserRouteMenu } from '@/shared/ui/UserRouteMenu';
 
+// El menú de cuenta es blanco en el sitio público: fija los colores claros para que el texto se lea
+// aunque la aplicación esté en modo oscuro.
+const LIGHT_MENU =
+  '[--color-on-surface:#13233f] [--color-on-surface-variant:#4f6489] [--color-surface-container-high:#eef4f8] [--color-border-soft:#e2e8f0] [--color-primary:#0a4d68] [--color-on-primary:#ffffff] [--color-error:#b91c1c] text-[#13233f]';
+
 export default function Navbar() {
   const { isAuthenticated } = useAuth();
   const location = useLocation();
@@ -109,7 +114,7 @@ export default function Navbar() {
             {isAuthenticated ? (
               <UserRouteMenu
                 buttonClassName="inline-flex items-center gap-2 bg-[#f0b35f] px-4 py-2.5 font-bold text-[#10252d] transition-all duration-300 hover:bg-[#ffd08a]"
-                menuClassName="absolute right-0 top-full z-50 mt-2 w-72 overflow-hidden rounded-lg border border-[#e2e8f0] bg-white shadow-2xl"
+                menuClassName={`${LIGHT_MENU} absolute right-0 top-full z-50 mt-2 w-72 overflow-hidden rounded-lg border border-[#e2e8f0] bg-white shadow-2xl`}
                 logoutClassName="flex w-full items-center gap-2 border-t border-[#e2e8f0] px-4 py-3 text-left text-sm font-bold text-[#b91c1c] transition hover:bg-[#f8fafc]"
               />
             ) : (
@@ -173,7 +178,7 @@ export default function Navbar() {
                 align="left"
                 onNavigate={() => setIsOpen(false)}
                 buttonClassName="inline-flex w-full items-center justify-center gap-2 bg-[#f0b35f] px-6 py-2.5 text-center font-bold text-[#10252d] transition-all duration-300 hover:bg-[#ffd08a]"
-                menuClassName="relative left-0 top-auto z-50 mt-2 w-full overflow-hidden rounded-lg border border-[#e2e8f0] bg-white shadow-lg"
+                menuClassName={`${LIGHT_MENU} relative left-0 top-auto z-50 mt-2 w-full overflow-hidden rounded-lg border border-[#e2e8f0] bg-white shadow-lg`}
                 logoutClassName="flex w-full items-center justify-center gap-2 border-t border-[#e2e8f0] px-4 py-3 text-sm font-bold text-[#b91c1c] transition hover:bg-[#f8fafc]"
               />
             ) : (
