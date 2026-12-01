@@ -1,7 +1,7 @@
 import { SondajesIcon } from "@/shared/ui/SondajesIcon";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Boxes,
   CalendarClock,
@@ -47,6 +47,8 @@ import {
 } from "@/features/sondajes/model/sondajes.schema";
 import { HOLE_STATUS_META, HoleStatusMenu, StatusProgressBar } from "@/features/sondajes/components/HoleStatus";
 import { HoleFormModal } from "@/features/sondajes/components/HoleFormModal";
+import { ObservationTag } from "@/features/sondajes/components/ObservationTag";
+import { countByHole, useObservationsQuery } from "@/features/sondajes/lib/observations";
 import { HoleDetailModal } from "@/features/sondajes/components/HoleDetailModal";
 import { ProgramFormModal } from "@/features/sondajes/components/ProgramFormModal";
 import { ImportProgramModal, type ImportRequest } from "@/features/sondajes/components/ImportProgramModal";
@@ -150,6 +152,23 @@ export function SondajesPage() {
   const [backupOpen, setBackupOpen] = useState(false);
   const [restoreOpen, setRestoreOpen] = useState(false);
   const [observationsOpen, setObservationsOpen] = useState(false);
+  const [observationsHole, setObservationsHole] = useState<string | undefined>(undefined);
+  const observations = useObservationsQuery(undefined, canDrilling || canGeology);
+  const observationCounts = useMemo(() => countByHole(observations.data?.items ?? []), [observations.data]);
+  const openObservations = (holeId?: string) => {
+    setObservationsHole(holeId);
+    setObservationsOpen(true);
+  };
+  // Desde una observación se puede pedir editar el pozo: /sondajes?edit=<id>.
+  const [pageParams, setPageParams] = useSearchParams();
+  const editRequest = pageParams.get("edit");
+  useEffect(() => {
+    if (!editRequest) return;
+    const target = holesQuery.data?.find((item) => item.id === editRequest);
+    if (!target) return;
+    if (can("sondajes", "update")) setHoleForm({ open: true, hole: target });
+    setPageParams({}, { replace: true });
+  }, [editRequest, holesQuery.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const [notesOpen, setNotesOpen] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmState>(null);
   const [statusSavingId, setStatusSavingId] = useState<string | null>(null);
@@ -312,7 +331,7 @@ export function SondajesPage() {
               ...(canDrilling ? [{ key: "personnel", label: "Personal", icon: <Users size={16} />, onClick: () => setPersonnelOpen(true) }] : []),
               ...(canDrilling ? [{ key: "backup", label: "Respaldo de partes", icon: <ClipboardList size={16} />, onClick: () => setBackupOpen(true) }] : []),
               ...(canDrilling || canGeology ? [{ key: "notes", label: "Bitácora de cambios y decisiones", icon: <NotebookPen size={16} />, onClick: () => setNotesOpen(true) }] : []),
-              ...(can("geologiaSondajes") ? [{ key: "observations", label: "Revisar observaciones geológicas", icon: <ClipboardList size={16} />, onClick: () => setObservationsOpen(true) }] : []),
+              ...(canDrilling || canGeology ? [{ key: "observations", label: "Revisar observaciones", icon: <ClipboardList size={16} />, onClick: () => openObservations() }] : []),
               ...(can("geologiaSondajes", "update") ? [{ key: "restore", label: "Restaurar imágenes perdidas", icon: <LifeBuoy size={16} />, onClick: () => setRestoreOpen(true) }] : []),
               ...(canCreate ? [{ key: "import", label: "Importar Excel", icon: <FileSpreadsheet size={16} />, onClick: () => setImportOpen(true) }] : [])
             ]}
@@ -444,6 +463,7 @@ export function SondajesPage() {
                           </button>
                           <span className="block text-[11px] text-[var(--color-on-surface-variant)]">{hole.type}</span>
                           <PendingTag count={pendingByHole.get(hole.id) ?? 0} />
+                          <ObservationTag count={observationCounts.get(hole.id)} onClick={() => openObservations(hole.id)} />
                         </td>
                         {selectedCampaignId === ALL ? (
                           <td className="px-4 py-3">
@@ -512,6 +532,7 @@ export function SondajesPage() {
                       ))}
                     </dl>
                     <DepthBar current={hole.currentDepth ?? 0} planned={hole.plannedDepth ?? null} />
+                    <ObservationTag count={observationCounts.get(hole.id)} onClick={() => openObservations(hole.id)} />
                     <RowActions
                       holeId={hole.id}
                       openLabel={canDrilling ? "Partes diarios" : "Geología del pozo"}
@@ -575,17 +596,8 @@ export function SondajesPage() {
         onImport={runImport}
       />
       {canDrilling ? <PersonnelModal open={personnelOpen} onClose={() => setPersonnelOpen(false)} /> : null}
-      {can("geologiaSondajes") ? (
-        <ObservationsModal
-          open={observationsOpen}
-          onClose={() => setObservationsOpen(false)}
-          onGo={(item) => {
-            setObservationsOpen(false);
-            const query = new URLSearchParams({ section: "geology", tab: item.target.tab });
-            if (item.target.reportId) query.set("report", item.target.reportId);
-            navigate(`/sondajes/pozos/${item.holeId}?${query.toString()}`);
-          }}
-        />
+      {canDrilling || canGeology ? (
+        <ObservationsModal key={observationsHole ?? "all"} open={observationsOpen} holeId={observationsHole} onClose={() => setObservationsOpen(false)} />
       ) : null}
       {canDrilling || canGeology ? <HoleNotesModal open={notesOpen} onClose={() => setNotesOpen(false)} /> : null}
       {can("geologiaSondajes", "update") ? <RestorePhotosModal open={restoreOpen} onClose={() => setRestoreOpen(false)} /> : null}

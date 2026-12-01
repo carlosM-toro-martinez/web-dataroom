@@ -119,7 +119,11 @@ export function HoleNotesModal({ open, onClose, holeId }: Props) {
   const all = notesQuery.data ?? [];
   const visible = all.filter((note) => (selected === "all" || note.holeId === selected) && (category === "all" || note.category === category));
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["sondajes", "hole-notes"] });
+  const refresh = () => {
+    // Una nota puede justificar una observación: también se vuelve a revisar.
+    void queryClient.invalidateQueries({ queryKey: ["sondajes", "geology-observations"] });
+    return queryClient.invalidateQueries({ queryKey: ["sondajes", "hole-notes"] });
+  };
 
   const save = useMutation({
     mutationFn: async (value: Draft) => {
@@ -336,8 +340,13 @@ export function HoleNotesModal({ open, onClose, holeId }: Props) {
                     <span className="text-[var(--color-on-surface-variant)]">{formatDate(note.date)}</span>
                   </p>
                   <h3 className="mt-1 text-sm font-extrabold leading-snug">{note.title}</h3>
+                  {note.automatic ? (
+                    <span className="mt-1 inline-block rounded-md bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-sky-600">Cambio registrado por el sistema</span>
+                  ) : note.observationKey ? (
+                    <span className="mt-1 inline-block rounded-md bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-600">Justifica una observación</span>
+                  ) : null}
                 </div>
-                {(allowed("update") || allowed("delete")) && confirmDelete !== note.id ? (
+                {!note.automatic && (allowed("update") || allowed("delete")) && confirmDelete !== note.id ? (
                   <div className="flex shrink-0 gap-1">
                     {allowed("update") ? (
                       <button

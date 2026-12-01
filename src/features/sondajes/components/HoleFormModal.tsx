@@ -114,6 +114,42 @@ function validate(form: FormState) {
   return errors;
 }
 
+// Datos que no se cambian sin decir por qué (la API exige lo mismo).
+const PROTECTED: Array<[keyof FormState, string]> = [
+  ["code", "Nombre del pozo"],
+  ["plannedEast", "Este programado"],
+  ["plannedNorth", "Norte programado"],
+  ["plannedElevation", "Cota programada"],
+  ["plannedAzimuth", "Azimut programado"],
+  ["plannedDip", "Inclinación programada"],
+  ["plannedDepth", "Profundidad programada"],
+  ["east", "Este real"],
+  ["north", "Norte real"],
+  ["elevation", "Cota real"],
+  ["azimuth", "Azimut real"],
+  ["dip", "Inclinación real"],
+  ["finalDepth", "Profundidad final"],
+  ["startedAt", "Fecha de inicio"],
+  ["finishedAt", "Fecha de fin"]
+];
+
+function protectedChanges(form: FormState, hole?: DrillingHole | null) {
+  if (!hole) return [];
+  const before = initialState(hole);
+  const same = (field: keyof FormState) => {
+    const a = String(before[field]).trim();
+    const b = String(form[field]).trim();
+    if ((NUMBER_FIELDS as readonly string[]).includes(field) && b !== "") return Number(a) === toNumberOrNull(b);
+    return a === b;
+  };
+  // Llenar por primera vez un dato vacío no pide motivo.
+  return PROTECTED.filter(([field]) => String(before[field]).trim() !== "" && !same(field)).map(([field, label]) => ({
+    label,
+    before: String(before[field]),
+    after: String(form[field]).trim() || "(vacío)"
+  }));
+}
+
 function toPayload(form: FormState, isEdit: boolean) {
   const dateToIso = (value: string) => (value ? new Date(`${value}T12:00:00`).toISOString() : null);
   const text = (value: string) => value.trim() || null;
@@ -158,11 +194,18 @@ export function HoleFormModal({
   const [form, setForm] = useState<FormState>(() => initialState(hole, defaultCampaignId));
   const [errors, setErrors] = useState<Partial<Record<keyof FormState, string>>>({});
   const [showExecution, setShowExecution] = useState(false);
+  const [reason, setReason] = useState("");
+  const [decidedBy, setDecidedBy] = useState("");
+  const [reasonError, setReasonError] = useState(false);
+  const changes = protectedChanges(form, hole);
 
   useEffect(() => {
     if (!open) return;
     setForm(initialState(hole, defaultCampaignId));
     setErrors({});
+    setReason("");
+    setDecidedBy("");
+    setReasonError(false);
     setShowExecution(Boolean(hole && (hole.finalDepth != null || hole.east != null || hole.startedAt)));
   }, [open, hole, defaultCampaignId]);
 
@@ -177,7 +220,13 @@ export function HoleFormModal({
       if (Object.keys(nextErrors).some((key) => executionFields.includes(key))) setShowExecution(true);
       return;
     }
-    await onSubmit(toPayload(form, isEdit));
+    if (changes.length && reason.trim().length < 5) {
+      setReasonError(true);
+      return;
+    }
+    const payload = toPayload(form, isEdit);
+    if (changes.length) Object.assign(payload, { changeReason: reason.trim(), changeDecidedBy: decidedBy.trim() || null });
+    await onSubmit(payload);
   }
 
   const numberInput = (field: (typeof NUMBER_FIELDS)[number], placeholder: string) => (
@@ -327,6 +376,28 @@ export function HoleFormModal({
             </div>
           ) : null}
         </section>
+
+        {changes.length ? (
+          <section className="space-y-3 rounded-2xl border border-amber-500/50 bg-amber-500/5 p-4">
+            <div>
+              <p className="text-sm font-extrabold">Motivo del cambio</p>
+              <p className="text-xs text-[var(--color-on-surface-variant)]">Quedará en la bitácora del pozo con tu nombre, la fecha y los valores de antes y después.</p>
+            </div>
+            <ul className="space-y-1 text-xs">
+              {changes.map((change) => (
+                <li key={change.label}>
+                  <b>{change.label}:</b> <span className="font-mono">{change.before} → {change.after}</span>
+                </li>
+              ))}
+            </ul>
+            <Field label="¿Por qué se cambia?" required error={reasonError && reason.trim().length < 5 ? "Explica el motivo" : undefined}>
+              <textarea className={`${fieldClass} min-h-[76px] resize-y`} value={reason} maxLength={2000} onChange={(event) => setReason(event.target.value)} />
+            </Field>
+            <Field label="Quién tomó la decisión">
+              <input className={fieldClass} value={decidedBy} maxLength={200} onChange={(event) => setDecidedBy(event.target.value)} placeholder="Opcional" />
+            </Field>
+          </section>
+        ) : null}
 
         <Field label="Notas">
           <textarea

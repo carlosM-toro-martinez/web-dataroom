@@ -1,9 +1,12 @@
 import { useMemo, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { AlertCircle, AlertTriangle, ChevronDown, ClipboardCheck, Download, FileSpreadsheet, Info, Loader2, RefreshCw } from "lucide-react";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
+import { AlertCircle, AlertTriangle, CheckCircle2, ChevronDown, ClipboardCheck, Download, FileSpreadsheet, Info, Loader2, NotebookPen, RefreshCw } from "lucide-react";
+import { useAuth } from "@/features/auth/context/AuthContext";
+import { createHoleNote } from "@/features/sondajes/api/holeNotesApi";
+import { downloadObservationsExcel, isJustified, justificationNote, useObservationsQuery } from "@/features/sondajes/lib/observations";
 import {
   getGeologyLog,
-  getGeologyObservations,
   getGeologyReports,
   getHolePhotos,
   type GeologyObservation,
@@ -12,7 +15,7 @@ import {
 import { parseGeologyWorkbook, type ParsedGeologyWorkbook } from "@/features/sondajes/lib/geologyExcel";
 import { compareWorkbooks } from "@/features/sondajes/lib/geologyCompare";
 import { useDrillingHolesQuery } from "@/features/sondajes/hooks/useSondajes";
-import { Modal, panelClass, primaryButton, secondaryButton } from "@/features/sondajes/components/ui";
+import { Modal, fieldClass, panelClass, primaryButton, secondaryButton } from "@/features/sondajes/components/ui";
 
 const SEVERITY = {
   error: { label: "Error", Icon: AlertCircle, tone: "text-rose-600", chip: "bg-rose-500/10 text-rose-700", ring: "border-rose-500/40" },
@@ -20,27 +23,53 @@ const SEVERITY = {
   info: { label: "Aviso", Icon: Info, tone: "text-sky-600", chip: "bg-sky-500/10 text-sky-700", ring: "border-[var(--color-border-soft)]" }
 } as const;
 
-const csvCell = (value: string) => `"${value.replace(/"/g, '""')}"`;
-
-function downloadCsv(items: GeologyObservation[]) {
-  const rows = [
-    ["Gravedad", "Pozo", "Tipo", "Observación", "Detalle", "Qué hacer", "Evidencia"],
-    ...items.map((item) => [SEVERITY[item.severity].label, item.hole, item.category, item.title, item.detail, item.suggestion, item.evidence.map((e) => `${e.label}: ${e.value}`).join(" | ")])
-  ];
-  const blob = new Blob([`﻿${rows.map((row) => row.map(csvCell).join(";")).join("\r\n")}`], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = `observaciones_geologia_${new Date().toISOString().slice(0, 10)}.csv`;
-  link.click();
-  URL.revokeObjectURL(url);
+// Explica por qué algo quedó así: se guarda como nota en la bitácora del pozo, firmada por quien la escribe.
+function JustifyForm({ item, onDone }: { item: GeologyObservation; onDone: () => void }) {
+  const queryClient = useQueryClient();
+  const [reason, setReason] = useState("");
+  const [decidedBy, setDecidedBy] = useState("");
+  const save = useMutation({
+    mutationFn: () => createHoleNote(item.holeId, justificationNote(item, reason, decidedBy)),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["sondajes", "geology-observations"] }),
+        queryClient.invalidateQueries({ queryKey: ["sondajes", "hole-notes"] })
+      ]);
+      onDone();
+    }
+  });
+  const short = reason.trim().length < 5;
+  return (
+    <div className="space-y-2 rounded-xl border border-[var(--color-border-soft)] p-3">
+      <label className="block text-xs font-bold">
+        ¿Por qué quedó así? *
+        <textarea className={`${fieldClass} mt-1 min-h-[76px] resize-y font-normal`} value={reason} maxLength={8000} autoFocus onChange={(event) => setReason(event.target.value)} placeholder="Ej. Se amplió porque la mineralización continuaba al llegar a la profundidad programada." />
+      </label>
+      <label className="block text-xs font-bold">
+        Quién tomó la decisión
+        <input className={`${fieldClass} mt-1 font-normal`} value={decidedBy} maxLength={200} onChange={(event) => setDecidedBy(event.target.value)} placeholder="Opcional" />
+      </label>
+      <p className="text-[11px] text-[var(--color-on-surface-variant)]">Se guarda en la bitácora del pozo con tu nombre y la fecha. No cambia ningún dato.</p>
+      {save.isError ? <p className="text-xs font-semibold text-rose-600">{save.error instanceof Error ? save.error.message : "No se pudo guardar. Revisa tu conexión."}</p> : null}
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={primaryButton} disabled={short || save.isPending} onClick={() => save.mutate()}>
+          {save.isPending ? "Guardando…" : "Guardar justificación"}
+        </button>
+        <button type="button" className={secondaryButton} disabled={save.isPending} onClick={onDone}>
+          Cancelar
+        </button>
+      </div>
+    </div>
+  );
 }
 
-function ObservationCard({ item, onGo }: { item: GeologyObservation; onGo?: (item: GeologyObservation) => void }) {
+function ObservationCard({ item, onGo, canJustify }: { item: GeologyObservation; onGo?: ((item: GeologyObservation) => void) | undefined; canJustify: boolean }) {
   const [open, setOpen] = useState(false);
+  const [justifying, setJustifying] = useState(false);
+  const note = item.justification;
   const s = SEVERITY[item.severity];
   return (
-    <article className={`rounded-2xl border bg-[var(--color-surface-container-low)] ${s.ring}`}>
+    <article className={`rounded-2xl border bg-[var(--color-surface-container-low)] ${item.status === "justified" ? "border-emerald-500/40" : s.ring}`}>
       <button type="button" className="flex w-full items-start gap-3 p-3.5 text-left" onClick={() => setOpen((value) => !value)} aria-expanded={open}>
         <s.Icon size={18} className={`mt-0.5 shrink-0 ${s.tone}`} />
         <span className="min-w-0 flex-1">
@@ -48,6 +77,13 @@ function ObservationCard({ item, onGo }: { item: GeologyObservation; onGo?: (ite
             <span className={`rounded-md px-1.5 py-0.5 ${s.chip}`}>{s.label}</span>
             <span className="rounded-md bg-[var(--color-surface-container-high)] px-1.5 py-0.5 text-[var(--color-on-surface-variant)]">{item.hole}</span>
             <span className="text-[var(--color-on-surface-variant)]">{item.category}</span>
+            {item.status === "justified" ? (
+              <span className="inline-flex items-center gap-1 rounded-md bg-emerald-500/15 px-1.5 py-0.5 text-emerald-600">
+                <CheckCircle2 size={11} /> Justificada
+              </span>
+            ) : item.status === "changed" ? (
+              <span className="rounded-md bg-amber-500/15 px-1.5 py-0.5 text-amber-600">Volver a revisar</span>
+            ) : null}
           </span>
           <span className="mt-1 block text-sm font-bold leading-snug">{item.title}</span>
         </span>
@@ -66,36 +102,75 @@ function ObservationCard({ item, onGo }: { item: GeologyObservation; onGo?: (ite
               ))}
             </dl>
           ) : null}
+          {note ? (
+            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 px-3 py-2 text-xs">
+              <p className="font-bold">{item.status === "changed" ? "Justificación anterior (el dato cambió después)" : "Justificación en bitácora"}</p>
+              <p className="mt-1 whitespace-pre-wrap text-sm">{note.reason}</p>
+              <p className="mt-1 text-[var(--color-on-surface-variant)]">
+                {note.decidedBy ? `Decidido por ${note.decidedBy} · ` : ""}Registrado por {note.createdByName ?? "—"} el {new Date(note.createdAt).toLocaleString("es-BO")}
+              </p>
+            </div>
+          ) : null}
           <p className="rounded-xl bg-[color-mix(in_srgb,var(--color-primary)_8%,transparent)] px-3 py-2 text-xs">
             <b>Qué hacer: </b>
             {item.suggestion}
           </p>
-          {onGo && item.holeId ? (
-            <button type="button" className={primaryButton} onClick={() => onGo(item)}>
-              Ir a corregir
-            </button>
-          ) : null}
+          {justifying ? (
+            <JustifyForm item={item} onDone={() => setJustifying(false)} />
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {onGo && item.holeId ? (
+                <button type="button" className={primaryButton} onClick={() => onGo(item)}>
+                  Ir a corregir
+                </button>
+              ) : null}
+              {canJustify && item.key && item.status !== "justified" ? (
+                <button type="button" className={secondaryButton} onClick={() => setJustifying(true)}>
+                  <NotebookPen size={15} />
+                  Justificar en bitácora
+                </button>
+              ) : null}
+            </div>
+          )}
         </div>
       ) : null}
     </article>
   );
 }
 
-type Props = { open: boolean; onClose: () => void; holeId?: string; onGo: (item: GeologyObservation) => void };
+// onGo: quien abre la ventana puede resolver «Ir a corregir» a su manera; si no, se navega al pozo.
+type Props = { open: boolean; onClose: () => void; holeId?: string | undefined; onGo?: ((item: GeologyObservation) => void) | undefined };
 
-// Revisa la información geológica ya cargada y la compara con los Excel. No cambia nada: solo señala qué corregir.
+// Revisa la información de sondajes ya cargada (y la compara con los Excel). No cambia datos: señala qué corregir
+// y permite justificar en la bitácora lo que está así por una razón.
 export function ObservationsModal({ open, onClose, holeId, onGo }: Props) {
+  const { can } = useAuth();
+  const navigate = useNavigate();
+  const [state, setState] = useState<"all" | "pending" | "justified">("all");
+  const canJustify = can("sondajes", "create") || can("geologiaSondajes", "create");
   const [mode, setMode] = useState<"system" | "excel">("system");
   const [severity, setSeverity] = useState<ObservationSeverity | "all">("all");
   const [category, setCategory] = useState("all");
-  const [hole, setHole] = useState(holeId ?? "all");
+  // Si la ventana es de un pozo, el servidor ya trae solo sus observaciones.
+  const [hole, setHole] = useState("all");
   const holes = useDrillingHolesQuery();
-  const review = useQuery({
-    queryKey: ["sondajes", "geology-observations", holeId ?? "all"],
-    queryFn: () => getGeologyObservations(holeId),
-    enabled: open,
-    staleTime: 0
-  });
+  const review = useObservationsQuery(holeId, open);
+
+  // «Ir a corregir» solo aparece si la persona puede ver o editar ese lugar.
+  function canGo(item: GeologyObservation) {
+    if (item.target.tab === "drilling") return can("sondajes");
+    if (item.target.tab === "hole") return can("sondajes", "update");
+    return can("geologiaSondajes");
+  }
+
+  function go(item: GeologyObservation) {
+    if (onGo) return onGo(item);
+    onClose();
+    if (item.target.tab === "hole") return navigate(`/sondajes?edit=${item.holeId}`);
+    const query = new URLSearchParams(item.target.tab === "drilling" ? { section: "drilling" } : { section: "geology", tab: item.target.tab });
+    if (item.target.reportId && item.target.tab !== "drilling") query.set("report", item.target.reportId);
+    navigate(`/sondajes/pozos/${item.holeId}?${query.toString()}`);
+  }
 
   const [excelItems, setExcelItems] = useState<GeologyObservation[] | null>(null);
   const [progress, setProgress] = useState<string | null>(null);
@@ -139,7 +214,14 @@ export function ObservationsModal({ open, onClose, holeId, onGo }: Props) {
   const source = mode === "system" ? review.data?.items ?? [] : excelItems ?? [];
   const holeOptions = useMemo(() => [...new Set(source.map((item) => item.hole))].sort(), [source]);
   const categories = useMemo(() => [...new Set(source.map((item) => item.category))], [source]);
-  const visible = source.filter((item) => (severity === "all" || item.severity === severity) && (category === "all" || item.category === category) && (hole === "all" || item.hole === hole));
+  const visible = source.filter(
+    (item) =>
+      (severity === "all" || item.severity === severity) &&
+      (category === "all" || item.category === category) &&
+      (hole === "all" || item.hole === hole) &&
+      (mode === "excel" || state === "all" || (state === "justified") === isJustified(item))
+  );
+  const justified = source.filter(isJustified).length;
   const count = (s: ObservationSeverity) => source.filter((item) => item.severity === s).length;
   const busy = Boolean(progress);
 
@@ -149,13 +231,13 @@ export function ObservationsModal({ open, onClose, holeId, onGo }: Props) {
       onClose={() => !busy && onClose()}
       size="xl"
       icon={<ClipboardCheck size={20} />}
-      title="Observaciones de la información geológica"
-      subtitle="Revisa reportes, logueo y fotos, y señala lo que no cuadra o está incompleto. No cambia ningún dato."
+      title="Observaciones de sondajes"
+      subtitle="Revisa partes, mensuras, reportes, logueo y fotos, y señala lo que no cuadra o está incompleto. Lo que está así por una razón se justifica en la bitácora."
       footer={
         <div className="flex w-full flex-wrap items-center justify-between gap-2">
-          <button type="button" className={secondaryButton} disabled={!visible.length} onClick={() => downloadCsv(visible)}>
+          <button type="button" className={secondaryButton} disabled={!visible.length} onClick={() => void downloadObservationsExcel(visible)}>
             <Download size={15} />
-            Descargar lista (Excel/CSV)
+            Descargar Excel ({visible.length})
           </button>
           <button type="button" className={primaryButton} onClick={onClose} disabled={busy}>
             Cerrar
@@ -238,6 +320,26 @@ export function ObservationsModal({ open, onClose, holeId, onGo }: Props) {
 
         {source.length || (mode === "system" && review.data) || excelItems ? (
           <>
+            {mode === "system" ? (
+              <div className="inline-flex flex-wrap rounded-xl border border-[var(--color-border-soft)] p-1">
+                {(
+                  [
+                    ["all", `Todas (${source.length})`],
+                    ["pending", `Pendientes (${source.length - justified})`],
+                    ["justified", `Justificadas en bitácora (${justified})`]
+                  ] as const
+                ).map(([value, text]) => (
+                  <button
+                    key={value}
+                    type="button"
+                    onClick={() => setState(value)}
+                    className={`rounded-lg px-3 py-1.5 text-xs font-bold transition ${state === value ? "bg-[var(--color-primary)] text-[var(--color-on-primary)]" : "text-[var(--color-on-surface-variant)] hover:text-[var(--color-on-surface)]"}`}
+                  >
+                    {text}
+                  </button>
+                ))}
+              </div>
+            ) : null}
             <div className="flex flex-wrap items-center gap-2">
               {(["all", "error", "warning", "info"] as const).map((value) => (
                 <button
@@ -246,7 +348,7 @@ export function ObservationsModal({ open, onClose, holeId, onGo }: Props) {
                   onClick={() => setSeverity(value)}
                   className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${severity === value ? "border-[var(--color-primary)] bg-[var(--color-primary)] text-[var(--color-on-primary)]" : "border-[var(--color-border-soft)] text-[var(--color-on-surface-variant)] hover:text-[var(--color-on-surface)]"}`}
                 >
-                  {value === "all" ? `Todas (${source.length})` : `${SEVERITY[value].label} (${count(value)})`}
+                  {value === "all" ? "Toda gravedad" : `${SEVERITY[value].label} (${count(value)})`}
                 </button>
               ))}
               {!holeId && holeOptions.length > 1 ? (
@@ -284,7 +386,7 @@ export function ObservationsModal({ open, onClose, holeId, onGo }: Props) {
             ) : (
               <div className="space-y-2">
                 {visible.map((item) => (
-                  <ObservationCard key={item.id} item={item} onGo={onGo} />
+                  <ObservationCard key={item.id} item={item} canJustify={canJustify} onGo={canGo(item) ? go : undefined} />
                 ))}
               </div>
             )}

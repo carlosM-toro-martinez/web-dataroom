@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
@@ -7,6 +7,7 @@ import {
   Check,
   ClipboardList,
   CloudUpload,
+  ClipboardCheck,
   Drill,
   Eye,
   Microscope,
@@ -45,6 +46,9 @@ import { buildShiftReportHtml, printShiftReport } from "@/features/sondajes/lib/
 import { HoleStatusBadge } from "@/features/sondajes/components/HoleStatus";
 import { ShiftReportFormModal } from "@/features/sondajes/components/ShiftReportFormModal";
 import { DepthBar } from "@/features/sondajes/components/DepthBar";
+import { ObservationsModal } from "@/features/sondajes/components/geology/ObservationsModal";
+import { ObservationBadges } from "@/features/sondajes/components/ObservationTag";
+import { countByHole, useObservationsQuery } from "@/features/sondajes/lib/observations";
 import { HoleNotesModal } from "@/features/sondajes/components/HoleNotesModal";
 import { SyncBar } from "@/features/sondajes/components/SyncBar";
 import { GeologyPanel } from "@/features/sondajes/components/geology/GeologyPanel";
@@ -87,6 +91,15 @@ export function SondajesHolePage() {
   const deleteReport = useDeleteShiftReportMutation();
 
   const [notesOpen, setNotesOpen] = useState(false);
+  const [observationsOpen, setObservationsOpen] = useState(false);
+  const observations = useObservationsQuery(holeId, canDrilling || canGeology);
+  const observationCount = countByHole(observations.data?.items ?? []).get(holeId);
+  // «Ir a corregir» puede llevar a la otra sección estando ya en el pozo.
+  const requestedSection = searchParams.get("section");
+  useEffect(() => {
+    if (requestedSection === "geology" && canGeology) setSection("geology");
+    if (requestedSection === "drilling" && canDrilling) setSection("drilling");
+  }, [requestedSection, canGeology, canDrilling]);
   const [tab, setTab] = useState<"reports" | "incidents">("reports");
   const [form, setForm] = useState<{ open: boolean; report: ShiftReportView | null }>({ open: false, report: null });
   const [viewKey, setViewKey] = useState<string | null>(null);
@@ -241,6 +254,11 @@ export function SondajesHolePage() {
             <NotebookPen size={16} />
             Bitácora
           </button>
+          <button type="button" className={secondaryButton} onClick={() => setObservationsOpen(true)}>
+            <ClipboardCheck size={16} />
+            Observaciones
+            <ObservationBadges count={observationCount} />
+          </button>
           {!showGeology && can("sondajes", "create") ? (
             <button type="button" className={`${primaryButton} px-5`} onClick={() => setForm({ open: true, report: null })}>
               <Plus size={17} />
@@ -355,6 +373,7 @@ export function SondajesHolePage() {
       )}
 
       <HoleNotesModal open={notesOpen} onClose={() => setNotesOpen(false)} holeId={hole.id} />
+      <ObservationsModal open={observationsOpen} onClose={() => setObservationsOpen(false)} holeId={hole.id} />
 
       <ShiftReportFormModal
         open={form.open}

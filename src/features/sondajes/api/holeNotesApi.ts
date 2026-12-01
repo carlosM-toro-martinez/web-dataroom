@@ -37,6 +37,10 @@ export type HoleNote = {
   createdAt: string;
   updatedAt: string;
   createdByName: string | null;
+  // Nota que justifica una observación del sistema.
+  observationKey: string | null;
+  // true: la registró el sistema al cambiar un dato protegido; no se edita ni se elimina.
+  automatic: boolean;
   updatedByName: string | null;
 };
 
@@ -58,7 +62,7 @@ export async function getHoleNotes(holeId?: string) {
   return Array.isArray(data) ? (data as HoleNote[]) : [];
 }
 
-export async function createHoleNote(holeId: string, payload: HoleNotePayload) {
+export async function createHoleNote(holeId: string, payload: HoleNotePayload & { observationKey?: string }) {
   const response = await httpClient.post(endpoints.holeNotesByHole(holeId), payload);
   return unwrap(response.data) as HoleNote;
 }

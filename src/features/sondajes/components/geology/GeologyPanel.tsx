@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import {
   Camera,
   ClipboardCheck,
@@ -87,6 +87,11 @@ export function GeologyPanel({ hole, campaign }: { hole: DrillingHole; campaign?
   const initialTab = searchParams.get("tab");
   const [tab, setTab] = useState<SubTab>(initialTab === "log" || initialTab === "photos" ? initialTab : "reports");
   const [observationsOpen, setObservationsOpen] = useState(false);
+  const navigate = useNavigate();
+  // Si se llega con ?tab=… estando ya en el pozo, cambia de pestaña.
+  useEffect(() => {
+    if (initialTab === "reports" || initialTab === "log" || initialTab === "photos") setTab(initialTab);
+  }, [initialTab]);
   const [form, setForm] = useState<{ open: boolean; report: GeologyReportView | null }>({ open: false, report: null });
   const [viewId, setViewId] = useState<string | null>(null);
   const [toDelete, setToDelete] = useState<GeologyReportView | null>(null);
@@ -337,6 +342,8 @@ export function GeologyPanel({ hole, campaign }: { hole: DrillingHole; campaign?
         onClose={() => setObservationsOpen(false)}
         onGo={(item) => {
           setObservationsOpen(false);
+          if (item.target.tab === "hole") return navigate(`/sondajes?edit=${item.holeId}`);
+          if (item.target.tab === "drilling") return navigate(`/sondajes/pozos/${item.holeId}?section=drilling`);
           setTab(item.target.tab);
           const target = item.target.reportId ? reports.find((report) => report.id === item.target.reportId) : undefined;
           if (target && item.target.tab === "reports" && can("geologiaSondajes", "update")) setForm({ open: true, report: target });

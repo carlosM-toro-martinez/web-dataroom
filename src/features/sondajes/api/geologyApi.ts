@@ -115,14 +115,18 @@ export type ObservationSeverity = "error" | "warning" | "info";
 export type GeologyObservation = {
   id: string;
   severity: ObservationSeverity;
-  category: "Reportes" | "Logueo" | "Fotos" | "Pozo" | "Excel";
+  category: "Perforación" | "Mensuras" | "Reportes" | "Logueo" | "Fotos" | "Pozo" | "Excel";
   hole: string;
   holeId: string;
   title: string;
   detail: string;
   suggestion: string;
   evidence: Array<{ label: string; value: string }>;
-  target: { tab: "reports" | "log" | "photos"; reportId?: string; photoIds?: string[] };
+  target: { tab: "reports" | "log" | "photos" | "drilling" | "hole"; reportId?: string; photoIds?: string[] };
+  // Solo en la revisión del sistema (no en la comparación con Excel).
+  key?: string;
+  status?: "pending" | "justified" | "changed";
+  justification?: null | { noteId: string; reason: string; decidedBy: string | null; date: string; createdAt: string; createdByName: string | null };
 };
 export type GeologyReview = {
   generatedAt: string;
