@@ -1,6 +1,8 @@
 const APP_VERSION = "__BUILD_VERSION__";
 const CACHE_NAME = `minera-marte-pwa-${APP_VERSION}`;
 const TILE_CACHE_NAME = "minera-marte-map-tiles-v1";
+// Cachés que NO se borran al publicar una versión nueva: el modelo de voz descargado en el teléfono (cientos de MB).
+const KEEP_CACHE_PREFIXES = ["transformers-cache"];
 const APP_SHELL = ["/login", "/manifest.webmanifest", "/icons/app-icon-192.png", "/icons/app-icon-512.png"];
 const TILE_HOSTS = new Set(["a.tile.openstreetmap.org", "b.tile.openstreetmap.org", "c.tile.openstreetmap.org", "tile.openstreetmap.org"]);
 const PRIVATE_PREFIXES = [
@@ -63,7 +65,11 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((key) => key !== CACHE_NAME && key !== TILE_CACHE_NAME).map((key) => caches.delete(key)))
+        Promise.all(
+          keys
+            .filter((key) => key !== CACHE_NAME && key !== TILE_CACHE_NAME && !KEEP_CACHE_PREFIXES.some((prefix) => key.startsWith(prefix)))
+            .map((key) => caches.delete(key))
+        )
       )
       .then(() => self.clients.claim())
   );

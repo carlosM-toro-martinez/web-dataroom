@@ -74,6 +74,11 @@ export function VoiceTestPage() {
     whisper.load(saved.id, gpu);
   }, [cached, modelId, whisper.status, device.level, force]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Pide al navegador que no borre el modelo guardado si el teléfono se queda sin espacio.
+  useEffect(() => {
+    if (whisper.status === "ready") void navigator.storage?.persist?.().catch(() => undefined);
+  }, [whisper.status]);
+
   useEffect(() => {
     if (!pendingAudio || whisper.status !== "ready") return;
     const waiting = pendingAudio;
