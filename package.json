@@ -4,8 +4,10 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
+    "predev": "node scripts/copy-ort.mjs",
     "dev": "vite --port 5174",
     "build": "npm run build:react && npm run build:public",
+    "prebuild:react": "node scripts/copy-ort.mjs",
     "build:react": "tsc -b && vite build --outDir dist-react",
     "build:public": "astro build --root astro",
     "optimize:dataroom-media": "node scripts/optimize-dataroom-media.mjs",
@@ -16,6 +18,7 @@
     "test:offline": "node e2e/offline.cjs"
   },
   "dependencies": {
+    "@huggingface/transformers": "^4.3.2",
     "@tanstack/react-query": "^5.90.2",
     "axios": "^1.12.2",
     "dexie": "^4.2.1",

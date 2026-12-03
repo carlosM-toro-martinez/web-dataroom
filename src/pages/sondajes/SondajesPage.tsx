@@ -24,7 +24,8 @@ import {
   Search,
   Trash2,
   Users,
-  X
+  X,
+  Mic
 } from "lucide-react";
 import { InternalHeader } from "@/shared/ui/InternalHeader";
 import { useToast } from "@/shared/ui/toast/ToastProvider";
@@ -331,6 +332,7 @@ export function SondajesPage() {
               ...(canDrilling ? [{ key: "personnel", label: "Personal", icon: <Users size={16} />, onClick: () => setPersonnelOpen(true) }] : []),
               ...(canDrilling ? [{ key: "backup", label: "Respaldo de partes", icon: <ClipboardList size={16} />, onClick: () => setBackupOpen(true) }] : []),
               ...(canDrilling || canGeology ? [{ key: "notes", label: "Bitácora de cambios y decisiones", icon: <NotebookPen size={16} />, onClick: () => setNotesOpen(true) }] : []),
+              ...(canGeology ? [{ key: "voice", label: "Prueba de voz (experimental)", icon: <Mic size={16} />, onClick: () => navigate("/sondajes/prueba-voz") }] : []),
               ...(canDrilling || canGeology ? [{ key: "observations", label: "Revisar observaciones", icon: <ClipboardList size={16} />, onClick: () => openObservations() }] : []),
               ...(can("geologiaSondajes", "update") ? [{ key: "restore", label: "Restaurar imágenes perdidas", icon: <LifeBuoy size={16} />, onClick: () => setRestoreOpen(true) }] : []),
               ...(canCreate ? [{ key: "import", label: "Importar Excel", icon: <FileSpreadsheet size={16} />, onClick: () => setImportOpen(true) }] : [])

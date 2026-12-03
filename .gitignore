@@ -20,3 +20,5 @@ BIOMETRIC_MODULE.md
 PERSONAL_MODULE.md
 docker-compose*.yml
 API_DOCS.md
+# Se genera al compilar (scripts/copy-ort.mjs)
+public/ort
