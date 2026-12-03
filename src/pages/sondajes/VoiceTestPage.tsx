@@ -52,12 +52,35 @@ export function VoiceTestPage() {
   const [raw, setRaw] = useState("");
   const [timing, setTiming] = useState<{ audioSeconds: number; ms: number } | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  // Grabación que espera al modelo: se transcribe sola en cuanto el modelo esté listo.
+  const [pendingAudio, setPendingAudio] = useState<Recording | null>(null);
+  const autoLoaded = useRef(false);
   const recorder = useRef<Recorder | null>(null);
   const blocked = device.level === "unsupported" && !force;
 
   useEffect(() => {
     void Promise.all(VOICE_MODELS.map(async (model) => [model.id, await isModelCached(model.id)] as const)).then((entries) => setCached(Object.fromEntries(entries)));
   }, [whisper.status]);
+
+  // Si el modelo ya está guardado en el teléfono, se carga solo al entrar (descargado no es lo mismo que cargado).
+  useEffect(() => {
+    if (device.level === "unsupported" && !force) return;
+    if (autoLoaded.current || whisper.status !== "idle") return;
+    const order = [VOICE_MODELS[1]!, VOICE_MODELS[2]!, VOICE_MODELS[0]!];
+    const saved = cached[modelId] ? VOICE_MODELS.find((model) => model.id === modelId) : order.find((model) => cached[model.id]);
+    if (!saved) return;
+    autoLoaded.current = true;
+    setModelId(saved.id);
+    whisper.load(saved.id, gpu);
+  }, [cached, modelId, whisper.status, device.level, force]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!pendingAudio || whisper.status !== "ready") return;
+    const waiting = pendingAudio;
+    setPendingAudio(null);
+    setMessage(null);
+    void run(waiting);
+  }, [pendingAudio, whisper.status]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!recording) return undefined;
@@ -103,8 +126,19 @@ export function VoiceTestPage() {
     try {
       const result = await recorder.current.stop();
       setAudio(result);
-      if (modelReady) await run(result);
-      else setMessage("Grabación lista. Descargue el modelo para transcribirla.");
+      if (whisper.status === "ready") {
+        await run(result);
+      } else if (whisper.status === "loading") {
+        setPendingAudio(result);
+        setMessage("El modelo se está cargando. Su grabación se transcribirá sola apenas termine.");
+      } else if (cached[modelId] || whisper.loadedModel) {
+        setPendingAudio(result);
+        setMessage("Cargando el modelo guardado en el teléfono… su grabación se transcribirá sola.");
+        whisper.load(modelId, gpu);
+      } else {
+        setPendingAudio(result);
+        setMessage("Todavía no hay un modelo descargado en este teléfono. Toque «Descargar y preparar» (paso 1): su grabación queda guardada y se transcribe sola al terminar la descarga.");
+      }
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "No se pudo terminar la grabación.");
     }
@@ -228,7 +262,14 @@ export function VoiceTestPage() {
 
       {/* 3. Hablar */}
       <section className={`${panelClass} space-y-3 p-4 ${blocked ? "pointer-events-none opacity-50" : ""}`}>
-        <h2 className="text-base font-extrabold">2 · Hablar</h2>
+        <h2 className="flex flex-wrap items-center gap-2 text-base font-extrabold">
+          2 · Hablar
+          <span
+            className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${modelReady ? "bg-emerald-500/15 text-emerald-600" : whisper.status === "loading" ? "bg-sky-500/15 text-sky-600" : "bg-amber-500/15 text-amber-700"}`}
+          >
+            {modelReady ? "Modelo listo" : whisper.status === "loading" ? "Cargando el modelo…" : cached[modelId] ? "Modelo guardado, sin cargar" : "Modelo sin descargar"}
+          </span>
+        </h2>
         <p className="rounded-xl bg-[var(--color-surface-container-high)] p-3 text-xs text-[var(--color-on-surface-variant)]">
           <b>Ejemplo de cómo dictar:</b> {EXAMPLE}
         </p>
@@ -247,7 +288,7 @@ export function VoiceTestPage() {
               <div className="h-full bg-emerald-500 transition-all" style={{ width: `${Math.max(4, level * 100)}%` }} />
             </div>
           ) : null}
-          {!modelReady && !audio ? <span className="text-xs text-[var(--color-on-surface-variant)]">Primero prepare el modelo (paso 1) para que transcriba al terminar.</span> : null}
+          {!modelReady && !audio && whisper.status !== "loading" ? <span className="text-xs text-[var(--color-on-surface-variant)]">Si el modelo aún no está listo, igual puede grabar: se transcribe sola apenas esté.</span> : null}
         </div>
         {audio && audioUrl ? (
           <div className="flex flex-wrap items-center gap-2">
@@ -266,6 +307,7 @@ export function VoiceTestPage() {
           </p>
         ) : null}
         {message ? <p className="rounded-xl bg-amber-500/10 px-3 py-2 text-sm font-semibold text-amber-700">{message}</p> : null}
+        {whisper.error && pendingAudio ? <p className="rounded-xl bg-rose-500/10 px-3 py-2 text-sm font-semibold text-rose-600">No se pudo preparar el modelo: {whisper.error}</p> : null}
       </section>
 
       {/* 4. Resultado */}
