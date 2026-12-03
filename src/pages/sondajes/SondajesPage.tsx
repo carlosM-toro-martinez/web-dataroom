@@ -1,6 +1,8 @@
 import { SondajesIcon } from "@/shared/ui/SondajesIcon";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { useQuery } from "@tanstack/react-query";
+import { getHoleNotes } from "@/features/sondajes/api/holeNotesApi";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
   Boxes,
@@ -172,6 +174,19 @@ export function SondajesPage() {
     setPageParams({}, { replace: true });
   }, [editRequest, holesQuery.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const [notesOpen, setNotesOpen] = useState(false);
+  const [notesHole, setNotesHole] = useState<string | undefined>(undefined);
+  const [notesOnly, setNotesOnly] = useState(false);
+  const notesQuery = useQuery({ queryKey: ["sondajes", "hole-notes", "all"], queryFn: () => getHoleNotes(), enabled: canDrilling || canGeology, staleTime: 30_000 });
+  // Cuántas decisiones de la bitácora tiene cada pozo (para el filtro y la marca de la lista).
+  const notesByHole = useMemo(() => {
+    const counts = new Map<string, number>();
+    (notesQuery.data ?? []).forEach((note) => counts.set(note.holeId, (counts.get(note.holeId) ?? 0) + 1));
+    return counts;
+  }, [notesQuery.data]);
+  const openNotes = (holeId?: string) => {
+    setNotesHole(holeId);
+    setNotesOpen(true);
+  };
   const [confirm, setConfirm] = useState<ConfirmState>(null);
   const [statusSavingId, setStatusSavingId] = useState<string | null>(null);
 
@@ -192,9 +207,11 @@ export function SondajesPage() {
     const term = search.trim().toLowerCase();
     return scopedHoles
       .filter((hole) => statusFilter === ALL || hole.status === statusFilter)
+      .filter((hole) => !notesOnly || (notesByHole.get(hole.id) ?? 0) > 0)
       .filter((hole) => !term || `${hole.code} ${hole.sector ?? ""} ${hole.target ?? ""}`.toLowerCase().includes(term))
       .sort((a, b) => a.code.localeCompare(b.code, "es", { numeric: true }));
-  }, [scopedHoles, statusFilter, search]);
+  }, [scopedHoles, statusFilter, search, notesOnly, notesByHole]);
+  const holesWithNotes = useMemo(() => scopedHoles.filter((hole) => (notesByHole.get(hole.id) ?? 0) > 0).length, [scopedHoles, notesByHole]);
 
   const detailHole = detailHoleId ? allHoles.find((hole) => hole.id === detailHoleId) ?? null : null;
   const isLoading = campaignsQuery.isLoading || holesQuery.isLoading;
@@ -332,14 +349,22 @@ export function SondajesPage() {
                 : []),
               ...(canDrilling ? [{ key: "personnel", label: "Personal", icon: <Users size={16} />, onClick: () => setPersonnelOpen(true) }] : []),
               ...(canDrilling ? [{ key: "backup", label: "Respaldo de partes", icon: <ClipboardList size={16} />, onClick: () => setBackupOpen(true) }] : []),
-              ...(canDrilling || canGeology ? [{ key: "notes", label: "Bitácora de cambios y decisiones", icon: <NotebookPen size={16} />, onClick: () => setNotesOpen(true) }] : []),
-              ...(canGeology ? [{ key: "boxphotos", label: "Fotos de cajas con lectura automática (experimental)", icon: <ScanText size={16} />, onClick: () => navigate("/sondajes/fotos-cajas") }] : []),
-              ...(canGeology ? [{ key: "voice", label: "Prueba de voz (experimental)", icon: <Mic size={16} />, onClick: () => navigate("/sondajes/prueba-voz") }] : []),
+              ...(canDrilling || canGeology ? [{ key: "notes", label: "Bitácora de cambios y decisiones", icon: <NotebookPen size={16} />, onClick: () => openNotes() }] : []),
               ...(canDrilling || canGeology ? [{ key: "observations", label: "Revisar observaciones", icon: <ClipboardList size={16} />, onClick: () => openObservations() }] : []),
               ...(can("geologiaSondajes", "update") ? [{ key: "restore", label: "Restaurar imágenes perdidas", icon: <LifeBuoy size={16} />, onClick: () => setRestoreOpen(true) }] : []),
               ...(canCreate ? [{ key: "import", label: "Importar Excel", icon: <FileSpreadsheet size={16} />, onClick: () => setImportOpen(true) }] : [])
             ]}
           />
+          {canGeology ? (
+            <ToolsMenu
+              label="Experimental"
+              icon={<FlaskConical size={16} />}
+              items={[
+                { key: "boxphotos", label: "Fotos de cajas con lectura automática", icon: <ScanText size={16} />, onClick: () => navigate("/sondajes/fotos-cajas") },
+                { key: "voice", label: "Logueo y prueba de voz", icon: <Mic size={16} />, onClick: () => navigate("/sondajes/prueba-voz") }
+              ]}
+            />
+          ) : null}
           {canCreate ? (
             <>
               <button type="button" className={secondaryButton} onClick={() => setProgramForm({ open: true, campaign: null })}>
@@ -421,6 +446,12 @@ export function SondajesPage() {
                 dot={HOLE_STATUS_META[status].dot}
               />
             ))}
+            {canDrilling || canGeology ? (
+              <>
+                <span className="mx-1 w-px shrink-0 bg-[var(--color-border-soft)]" aria-hidden />
+                <FilterChip active={notesOnly} onClick={() => setNotesOnly((current) => !current)} label="Con decisiones en bitácora" count={holesWithNotes} dot="bg-sky-400" />
+              </>
+            ) : null}
           </div>
         </div>
 
@@ -468,6 +499,7 @@ export function SondajesPage() {
                           <span className="block text-[11px] text-[var(--color-on-surface-variant)]">{hole.type}</span>
                           <PendingTag count={pendingByHole.get(hole.id) ?? 0} />
                           <ObservationTag count={observationCounts.get(hole.id)} onClick={() => openObservations(hole.id)} />
+                          <NotesTag count={notesByHole.get(hole.id)} onClick={() => openNotes(hole.id)} />
                         </td>
                         {selectedCampaignId === ALL ? (
                           <td className="px-4 py-3">
@@ -537,6 +569,7 @@ export function SondajesPage() {
                     </dl>
                     <DepthBar current={hole.currentDepth ?? 0} planned={hole.plannedDepth ?? null} />
                     <ObservationTag count={observationCounts.get(hole.id)} onClick={() => openObservations(hole.id)} />
+                    <NotesTag count={notesByHole.get(hole.id)} onClick={() => openNotes(hole.id)} />
                     <RowActions
                       holeId={hole.id}
                       openLabel={canDrilling ? "Partes diarios" : "Geología del pozo"}
@@ -603,7 +636,7 @@ export function SondajesPage() {
       {canDrilling || canGeology ? (
         <ObservationsModal key={observationsHole ?? "all"} open={observationsOpen} holeId={observationsHole} onClose={() => setObservationsOpen(false)} />
       ) : null}
-      {canDrilling || canGeology ? <HoleNotesModal open={notesOpen} onClose={() => setNotesOpen(false)} /> : null}
+      {canDrilling || canGeology ? <HoleNotesModal key={notesHole ?? "all"} open={notesOpen} onClose={() => setNotesOpen(false)} {...(notesHole ? { holeId: notesHole } : {})} /> : null}
       {can("geologiaSondajes", "update") ? <RestorePhotosModal open={restoreOpen} onClose={() => setRestoreOpen(false)} /> : null}
       {canDrilling ? (
         <ShiftReportsBackupModal
@@ -790,8 +823,24 @@ function FilterChip({ active, label, count, dot, onClick }: { active: boolean; l
 
 type ToolItem = { key: string; label: string; icon: React.ReactNode; onClick: () => void };
 
+// Marca en la lista: el pozo tiene decisiones registradas en la bitácora.
+function NotesTag({ count, onClick }: { count: number | undefined; onClick: () => void }) {
+  if (!count) return null;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="mt-1 inline-flex items-center gap-1 rounded-full border border-sky-400/40 bg-sky-400/10 px-2 py-0.5 text-[11px] font-bold text-sky-300 transition hover:bg-sky-400/20"
+      title="Ver las decisiones de este pozo en la bitácora"
+    >
+      <NotebookPen size={11} />
+      {count} en bitácora
+    </button>
+  );
+}
+
 // Acciones poco frecuentes agrupadas en un solo botón para no llenar la pantalla de botones.
-function ToolsMenu({ items }: { items: ToolItem[] }) {
+function ToolsMenu({ items, label = "Más acciones", icon = <MoreVertical size={16} /> }: { items: ToolItem[]; label?: string; icon?: React.ReactNode }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -813,8 +862,8 @@ function ToolsMenu({ items }: { items: ToolItem[] }) {
   return (
     <div className="relative" ref={ref}>
       <button type="button" className={secondaryButton} aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((current) => !current)}>
-        <MoreVertical size={16} />
-        Más acciones
+        {icon}
+        {label}
       </button>
       {open ? (
         <div role="menu" className="absolute right-0 top-full z-40 mt-1 w-72 overflow-hidden rounded-xl border border-[var(--color-border-soft)] bg-[var(--color-surface-container-low)] p-1 shadow-2xl">
