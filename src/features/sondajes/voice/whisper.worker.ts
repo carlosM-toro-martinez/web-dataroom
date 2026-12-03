@@ -15,7 +15,7 @@ export type WorkerOut =
 const base = new URL(import.meta.env.BASE_URL, self.location.origin).href;
 env.allowLocalModels = false;
 env.backends.onnx.wasm!.wasmPaths = {
-  mjs: `${base}ort/ort-wasm-simd-threaded.asyncify.mjs`,
+  mjs: `${base}ort/ort-wasm-simd-threaded.asyncify.js`,
   wasm: `${base}ort/ort-wasm-simd-threaded.asyncify.wasm`
 };
 // Sin aislamiento entre sitios no hay hilos múltiples: se usa uno solo.

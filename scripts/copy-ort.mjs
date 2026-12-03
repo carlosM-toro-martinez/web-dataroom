@@ -7,12 +7,13 @@ import { fileURLToPath } from "node:url";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const from = resolve(root, "node_modules/onnxruntime-web/dist");
 const to = resolve(root, "public/ort");
-const files = ["ort-wasm-simd-threaded.asyncify.mjs", "ort-wasm-simd-threaded.asyncify.wasm"];
+// El cargador va como .js (no .mjs): el servidor web entrega .js con el tipo de contenido que el navegador exige.
+const files = [["ort-wasm-simd-threaded.asyncify.mjs", "ort-wasm-simd-threaded.asyncify.js"], ["ort-wasm-simd-threaded.asyncify.wasm", "ort-wasm-simd-threaded.asyncify.wasm"]];
 
 if (!existsSync(from)) {
   console.warn("copy-ort: onnxruntime-web no está instalado, se omite.");
   process.exit(0);
 }
 mkdirSync(to, { recursive: true });
-for (const file of files) copyFileSync(resolve(from, file), resolve(to, file));
+for (const [source, target] of files) copyFileSync(resolve(from, source), resolve(to, target));
 console.log(`copy-ort: ${files.length} archivos copiados a public/ort`);
