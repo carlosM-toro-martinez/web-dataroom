@@ -43,6 +43,7 @@ export function VoiceTestPage() {
   const [force, setForce] = useState(false);
   const [modelId, setModelId] = useState(device.level === "limited" || (device.info.memoryGb ?? 8) <= 2 ? VOICE_MODELS[0]!.id : VOICE_MODELS[1]!.id);
   const [gpu, setGpu] = useState(false);
+  const [noiseFilter, setNoiseFilter] = useState(false);
   const [cached, setCached] = useState<Record<string, boolean>>({});
   const [recording, setRecording] = useState(false);
   const [level, setLevel] = useState(0);
@@ -125,7 +126,7 @@ export function VoiceTestPage() {
     setMessage(null);
     try {
       recorder.current = new Recorder();
-      await recorder.current.start();
+      await recorder.current.start(noiseFilter);
       setAudio(null);
       setTiming(null);
       setRecording(true);
@@ -298,6 +299,13 @@ export function VoiceTestPage() {
         <p className="rounded-xl bg-[var(--color-surface-container-high)] p-3 text-xs text-[var(--color-on-surface-variant)]">
           <b>Ejemplo de cómo dictar:</b> {EXAMPLE}
         </p>
+        <p className="text-xs text-[var(--color-on-surface-variant)]">
+          Toque <b>Grabar</b>, espere <b>medio segundo</b> y hable cerca del micrófono. Así no se pierde la primera letra de la primera palabra.
+        </p>
+        <label className="flex items-start gap-2 text-xs text-[var(--color-on-surface-variant)]">
+          <input type="checkbox" className="mt-0.5" checked={noiseFilter} onChange={(event) => setNoiseFilter(event.target.checked)} disabled={recording} />
+          <span>Usar el filtro de ruido del teléfono (ayuda con ruido fuerte, pero puede comerse letras suaves como la «t»). Pruebe con y sin filtro.</span>
+        </label>
         <div className="flex flex-wrap items-center gap-3">
           {!recording ? (
             <button type="button" className={`${primaryButton} px-6 py-3 text-base`} onClick={() => void start()} disabled={whisper.status === "transcribing"}>
@@ -404,7 +412,7 @@ export function VoiceTestPage() {
                     <td className="px-3 py-2">{row.alteration1 ? <><b>{row.alteration1.term.code}</b>{row.alteration1.intensity ? ` · int. ${row.alteration1.intensity}` : ""}</> : "—"}</td>
                     <td className="px-3 py-2">{row.alteration2 ? <><b>{row.alteration2.term.code}</b>{row.alteration2.intensity ? ` · int. ${row.alteration2.intensity}` : ""}</> : "—"}</td>
                     <td className="px-3 py-2">
-                      {row.minerals.length ? row.minerals.map((mineral) => `${mineral.code}${mineral.pct ? ` ${mineral.pct}%` : ""}${mineral.style ? ` ${mineral.style}` : ""}`).join(", ") : "—"}
+                      {row.minerals.length ? row.minerals.map((mineral) => `${mineral.code}${mineral.pct ? (mineral.pct === "tr" ? " trazas" : ` ${mineral.pct}%`) : ""}${mineral.style ? ` ${mineral.style}` : ""}`).join(", ") : "—"}
                     </td>
                     <td className="px-3 py-2">
                       {[row.texture?.code, row.support?.code, ...row.structures.map((s) => `${s.code}${s.angle ? ` ${s.angle}°` : ""}`)].filter(Boolean).join(", ") || "—"}

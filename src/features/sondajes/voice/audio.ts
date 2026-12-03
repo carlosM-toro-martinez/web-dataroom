@@ -12,9 +12,10 @@ export class Recorder {
   private analyser: AnalyserNode | null = null;
   private startedAt = 0;
 
-  async start() {
+  // noiseFilter: el filtro de ruido del teléfono puede comerse consonantes suaves como la «t» al inicio de una palabra.
+  async start(noiseFilter = false) {
     this.stream = await navigator.mediaDevices.getUserMedia({
-      audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true, autoGainControl: true }
+      audio: { channelCount: 1, echoCancellation: false, noiseSuppression: noiseFilter, autoGainControl: true }
     });
     const preferred = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"].find((type) => MediaRecorder.isTypeSupported(type));
     this.recorder = new MediaRecorder(this.stream, preferred ? { mimeType: preferred } : undefined);
@@ -91,7 +92,13 @@ export async function toModelAudio(blob: Blob): Promise<Float32Array> {
     source.connect(offline.destination);
     source.start();
     const rendered = await offline.startRendering();
-    return rendered.getChannelData(0).slice();
+    const samples = rendered.getChannelData(0);
+    // Medio segundo de silencio al inicio y un poco al final: el reconocimiento oye mejor la primera letra de la primera palabra.
+    const lead = Math.round(SAMPLE_RATE * 0.5);
+    const trail = Math.round(SAMPLE_RATE * 0.4);
+    const padded = new Float32Array(lead + samples.length + trail);
+    padded.set(samples, lead);
+    return padded;
   } finally {
     void context.close().catch(() => undefined);
   }

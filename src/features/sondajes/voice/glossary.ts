@@ -92,6 +92,7 @@ const VOCAB: Entry[] = (() => {
     sericitico: "sericítico", propilitico: "propilítico", lapillitico: "lapillítico"
   };
   const entries: Entry[] = [...seen.keys()].map((word) => ({ word, show: accents[word] ?? word }));
+  entries.push({ word: "traza", show: "traza" }, { word: "trazas", show: "trazas" });
   // Frases que el reconocimiento suele pegar o partir mal («totalítica» por «toba lítica»).
   const phrases: Record<string, string> = {
     "toba litica": "toba lítica", "toba cristalina": "toba cristalina", "zona de falla": "zona de falla",
@@ -107,6 +108,11 @@ const VOCAB: Entry[] = (() => {
 
 // Cosas que el reconocimiento escucha mal con frecuencia, separadas en dos palabras.
 const MISHEARD: Array<[RegExp, string]> = [
+  // La «t» inicial se pierde o se cambia: «oba lítica», «doba lítica»…
+  [/(?<![\p{L}])(?:oba|toa|tova|hova|doba|goba|roba|poba)(?=\s+l[ií]tica|\s+cristalin)/giu, "toba"],
+  // «trazas de pirita» escuchado como «rasa de pirita» o «trasa»
+  [/(?<![\p{L}])(?:rasa|raza|trasa)(?=\s+de\s+\p{L})/giu, "traza"],
+  [/(?<![\p{L}])trasas(?![\p{L}])/giu, "trazas"],
   [/(?<![\p{L}])total(?:es)?(?=\s+cristalin)/giu, "toba"],
   [/(?<![\p{L}])to\s+va(?=\s+l[ií]tica)/giu, "toba"]
 ];

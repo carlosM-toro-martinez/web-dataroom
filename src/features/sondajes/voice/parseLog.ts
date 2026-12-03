@@ -100,7 +100,9 @@ function parseSegment(raw: string, folded: string, from: number | null, to: numb
         const pct = after.match(new RegExp(`${NUMBER}\\s*(?:%|por\\s*ciento)`)) ?? before.match(new RegExp(`${NUMBER}\\s*(?:%|por\\s*ciento)\\s*(?:de|en)?\\s*$`));
         const style = hits.find((other) => other.term.kind === "style" && other.start >= hit.end && other.start - hit.end <= 22 && other.start <= next)?.term
           ?? hits.find((other) => other.term.kind === "style" && other.end <= hit.start && hit.start - other.end <= 6)?.term;
-        row.minerals.push({ code: hit.term.code, label: hit.term.label, pct: pct ? pct[1]! : null, style: style ? style.code : null });
+        // «trazas de pirita» / «pirita en trazas»: cantidad mínima, se anota como «tr».
+        const trace = !pct && (/trazas?\s+(?:de\s+)?(?:la\s+)?$/.test(before) || /^\s*(?:\w+\s+)?(?:en\s+)?trazas?(?![a-z])/.test(after));
+        row.minerals.push({ code: hit.term.code, label: hit.term.label, pct: pct ? pct[1]! : trace ? "tr" : null, style: style ? style.code : null });
         break;
       }
       case "structure": {

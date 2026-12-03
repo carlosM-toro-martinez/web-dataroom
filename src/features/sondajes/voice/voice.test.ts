@@ -114,3 +114,18 @@ describe("frases mal escuchadas", () => {
     expect(correctWithGlossary(original).text).toBe(original);
   });
 });
+
+describe("la «t» perdida y las trazas", () => {
+  it("recupera «toba» cuando se pierde la t", () => {
+    const { text } = correctWithGlossary("de 3 a 6 metros oba lítica, de 6 a 9 metros doba cristalina");
+    expect(text).toContain("toba lítica");
+    expect(text).toContain("toba cristalina");
+  });
+  it("recupera «traza» y la anota como trazas", () => {
+    const { text } = correctWithGlossary("de 3 a 6 metros toba lítica, rasa de pirita");
+    expect(text).toContain("traza de pirita");
+    const row = parseLog(text).rows[0]!;
+    expect(row.minerals.map((m) => [m.code, m.pct])).toEqual([["Py", "tr"]]);
+    expect(parseLog("de 3 a 6 toba lítica pirita en trazas").rows[0]!.minerals[0]!.pct).toBe("tr");
+  });
+});
