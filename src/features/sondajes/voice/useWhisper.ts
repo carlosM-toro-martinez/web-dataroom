@@ -24,7 +24,7 @@ export async function isModelCached(modelId: string) {
 
 export function useWhisper() {
   const workerRef = useRef<Worker | null>(null);
-  const filesRef = useRef(new Map<string, { loaded: number; total: number }>());
+  const filesRef = useRef(new Map<string, { loaded: number; total: number; done: boolean }>());
   const pending = useRef<{ resolve: (value: { text: string; ms: number }) => void; reject: (error: Error) => void } | null>(null);
   const [status, setStatus] = useState<WhisperStatus>("idle");
   const [progress, setProgress] = useState(0);
@@ -33,6 +33,8 @@ export function useWhisper() {
   const [loadMs, setLoadMs] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loadedModel, setLoadedModel] = useState<string | null>(null);
+  // «download»: bajando archivos · «init»: ya se bajó todo y el teléfono está preparando el modelo (lo más lento).
+  const [stage, setStage] = useState<"download" | "init">("download");
 
   useEffect(() => () => workerRef.current?.terminate(), []);
 
@@ -42,13 +44,16 @@ export function useWhisper() {
     worker.onmessage = (event: MessageEvent<WorkerOut>) => {
       const message = event.data;
       if (message.type === "progress") {
-        filesRef.current.set(message.file, { loaded: message.loaded, total: message.total });
+        filesRef.current.set(message.file, { loaded: message.loaded, total: message.total, done: message.status === "done" || message.loaded >= message.total });
         let loaded = 0;
         let total = 0;
+        let pendingFiles = 0;
         for (const file of filesRef.current.values()) {
           loaded += file.loaded;
           total += file.total;
+          if (!file.done) pendingFiles += 1;
         }
+        setStage(pendingFiles === 0 ? "init" : "download");
         setProgress(total ? Math.min(100, (loaded / total) * 100) : 0);
         setDownloadedMb(loaded / 1_048_576);
       } else if (message.type === "ready") {
@@ -83,6 +88,7 @@ export function useWhisper() {
       setDownloadedMb(0);
       setError(null);
       setStatus("loading");
+      setStage("download");
       setLoadedModel(model);
       worker.postMessage({ type: "load", model, gpu } satisfies WorkerIn);
     },
@@ -112,5 +118,5 @@ export function useWhisper() {
     setProgress(0);
   }, []);
 
-  return { status, progress, downloadedMb, device, loadMs, error, loadedModel, load, transcribe, unload };
+  return { status, stage, progress, downloadedMb, device, loadMs, error, loadedModel, load, transcribe, unload };
 }

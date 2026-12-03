@@ -91,6 +91,18 @@ export function VoiceTestPage() {
     return () => window.clearInterval(timer);
   }, [recording]);
 
+  // Segundos desde que empezó a preparar el modelo: en un teléfono puede tardar, y así se ve que sigue trabajando.
+  const [loadingSeconds, setLoadingSeconds] = useState(0);
+  useEffect(() => {
+    if (whisper.status !== "loading") {
+      setLoadingSeconds(0);
+      return undefined;
+    }
+    const started = Date.now();
+    const timer = window.setInterval(() => setLoadingSeconds(Math.round((Date.now() - started) / 1000)), 1000);
+    return () => window.clearInterval(timer);
+  }, [whisper.status]);
+
   useEffect(() => () => recorder.current?.cancel(), []);
   useEffect(() => {
     if (!audio) return undefined;
@@ -248,13 +260,21 @@ export function VoiceTestPage() {
           ) : null}
         </div>
         {whisper.status === "loading" ? (
-          <div>
+          <div className="space-y-1.5">
             <div className="h-2 overflow-hidden rounded-full bg-[var(--color-surface-container-high)]">
-              <div className="h-full bg-[var(--color-primary)] transition-all" style={{ width: `${whisper.progress}%` }} />
+              <div className={`h-full bg-[var(--color-primary)] transition-all ${whisper.stage === "init" ? "animate-pulse" : ""}`} style={{ width: `${whisper.stage === "init" ? 100 : whisper.progress}%` }} />
             </div>
-            <p className="mt-1 text-xs text-[var(--color-on-surface-variant)]">
-              {whisper.progress.toFixed(0)} % · {whisper.downloadedMb.toFixed(0)} MB
+            <p className="text-sm font-semibold">
+              {whisper.stage === "download"
+                ? `1/2 · Descargando… ${whisper.progress.toFixed(0)} % (${whisper.downloadedMb.toFixed(0)} MB)`
+                : "2/2 · Iniciando el modelo en el teléfono… (es la parte más lenta; no cierre ni cambie de página)"}
+              <span className="ml-2 font-normal text-[var(--color-on-surface-variant)]">{loadingSeconds} s</span>
             </p>
+            {whisper.stage === "init" && loadingSeconds > 60 ? (
+              <p className="rounded-xl bg-amber-500/10 px-3 py-2 text-xs text-amber-700">
+                En algunos teléfonos esto tarda de 1 a 3 minutos la primera vez. {loadingSeconds > 180 ? "Si ya pasó de 3 minutos: recargue la página, desmarque «Usar la GPU» y pruebe el modelo Rápido." : "Siga esperando."}
+              </p>
+            ) : null}
           </div>
         ) : null}
         {whisper.error ? <p className="rounded-xl bg-rose-500/10 px-3 py-2 text-sm font-semibold text-rose-600">{whisper.error}</p> : null}
