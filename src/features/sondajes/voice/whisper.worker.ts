@@ -25,6 +25,16 @@ env.backends.onnx.wasm!.numThreads = 1;
 let transcriber: any = null;
 const post = (message: WorkerOut) => self.postMessage(message);
 
+// ¿De verdad hay GPU utilizable? El navegador puede anunciarla y luego no dar un adaptador.
+async function gpuUsable() {
+  try {
+    const gpu = (navigator as unknown as { gpu?: { requestAdapter: () => Promise<unknown> } }).gpu;
+    return Boolean(gpu && (await gpu.requestAdapter()));
+  } catch {
+    return false;
+  }
+}
+
 async function create(model: string, device: "wasm" | "webgpu") {
   const dtype = device === "webgpu" ? { encoder_model: "fp32", decoder_model_merged: "q4" } : "q8";
   return pipeline("automatic-speech-recognition", model, {
@@ -41,7 +51,7 @@ self.onmessage = async (event: MessageEvent<WorkerIn>) => {
   try {
     if (message.type === "load") {
       const started = performance.now();
-      let device: "wasm" | "webgpu" = message.gpu ? "webgpu" : "wasm";
+      let device: "wasm" | "webgpu" = message.gpu && (await gpuUsable()) ? "webgpu" : "wasm";
       try {
         transcriber = await create(message.model, device);
       } catch (error) {

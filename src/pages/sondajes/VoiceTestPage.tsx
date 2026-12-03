@@ -5,7 +5,7 @@ import { panelClass, primaryButton, secondaryButton, fieldClass } from "@/featur
 import { checkDevice, type DeviceCheck } from "@/features/sondajes/voice/capability";
 import { Recorder, toModelAudio, type Recording } from "@/features/sondajes/voice/audio";
 import { correctWithGlossary } from "@/features/sondajes/voice/glossary";
-import { parseLog } from "@/features/sondajes/voice/parseLog";
+import { VoiceLogPanel } from "@/features/sondajes/voice/VoiceLogPanel";
 import { VOICE_MODELS, isModelCached, useWhisper } from "@/features/sondajes/voice/useWhisper";
 
 const EXAMPLE =
@@ -118,7 +118,6 @@ export function VoiceTestPage() {
   }, [audio]);
 
   const corrected = useMemo(() => correctWithGlossary(raw), [raw]);
-  const preview = useMemo(() => parseLog(corrected.text), [corrected.text]);
   const modelReady = whisper.status === "ready" || whisper.status === "transcribing";
   const selected = VOICE_MODELS.find((model) => model.id === modelId)!;
 
@@ -377,55 +376,7 @@ export function VoiceTestPage() {
         ) : null}
       </section>
 
-      <section className={`${panelClass} space-y-3 p-4`}>
-        <h2 className="text-base font-extrabold">4 · Vista previa del logueo (experimental)</h2>
-        <p className="text-xs text-[var(--color-on-surface-variant)]">
-          Así se ordenaría lo dictado en las filas del logueo. Solo se muestra lo que se dijo: no se inventa ningún dato y no se guarda nada.
-        </p>
-        {preview.warnings.length ? (
-          <ul className="list-disc space-y-1 rounded-xl bg-amber-500/10 py-2 pl-7 pr-3 text-xs text-amber-700">
-            {preview.warnings.map((warning) => (
-              <li key={warning}>{warning}</li>
-            ))}
-          </ul>
-        ) : null}
-        {preview.rows.length ? (
-          <div className="overflow-x-auto rounded-xl border border-[var(--color-border-soft)]">
-            <table className="w-full min-w-[640px] text-left text-xs">
-              <thead className="bg-[var(--color-surface-container-high)] text-[10px] uppercase tracking-wider text-[var(--color-on-surface-variant)]">
-                <tr>
-                  <th className="px-3 py-2">Desde</th>
-                  <th className="px-3 py-2">Hasta</th>
-                  <th className="px-3 py-2">Litología</th>
-                  <th className="px-3 py-2">Alteración 1</th>
-                  <th className="px-3 py-2">Alteración 2</th>
-                  <th className="px-3 py-2">Minerales</th>
-                  <th className="px-3 py-2">Textura / estructura</th>
-                </tr>
-              </thead>
-              <tbody>
-                {preview.rows.map((row, index) => (
-                  <tr key={index} className="border-t border-[var(--color-border-soft)] align-top">
-                    <td className="px-3 py-2 font-mono">{row.fromDepth ?? "—"}</td>
-                    <td className="px-3 py-2 font-mono">{row.toDepth ?? "—"}</td>
-                    <td className="px-3 py-2">{row.lithology ? <><b>{row.lithology.code}</b> · {row.lithology.label}</> : "—"}</td>
-                    <td className="px-3 py-2">{row.alteration1 ? <><b>{row.alteration1.term.code}</b>{row.alteration1.intensity ? ` · int. ${row.alteration1.intensity}` : ""}</> : "—"}</td>
-                    <td className="px-3 py-2">{row.alteration2 ? <><b>{row.alteration2.term.code}</b>{row.alteration2.intensity ? ` · int. ${row.alteration2.intensity}` : ""}</> : "—"}</td>
-                    <td className="px-3 py-2">
-                      {row.minerals.length ? row.minerals.map((mineral) => `${mineral.code}${mineral.pct ? (mineral.pct === "tr" ? " trazas" : ` ${mineral.pct}%`) : ""}${mineral.style ? ` ${mineral.style}` : ""}`).join(", ") : "—"}
-                    </td>
-                    <td className="px-3 py-2">
-                      {[row.texture?.code, row.support?.code, ...row.structures.map((s) => `${s.code}${s.angle ? ` ${s.angle}°` : ""}`)].filter(Boolean).join(", ") || "—"}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className="text-sm text-[var(--color-on-surface-variant)]">Cuando haya texto aparecerán aquí las filas.</p>
-        )}
-      </section>
+      <VoiceLogPanel text={corrected.text} />
     </div>
   );
 }

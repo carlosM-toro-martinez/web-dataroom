@@ -51,7 +51,7 @@ import { GeologyReportFormModal, type AttachedPhoto } from "@/features/sondajes/
 import { GeologyLogView } from "@/features/sondajes/components/geology/GeologyLogView";
 import { ObservationsModal } from "@/features/sondajes/components/geology/ObservationsModal";
 import { GeologyImportModal, describeImport } from "@/features/sondajes/components/geology/GeologyImportModal";
-import { useDrillingHolesQuery } from "@/features/sondajes/hooks/useSondajes";
+import { useDrillingHolesQuery, useHoleShiftReportsQuery } from "@/features/sondajes/hooks/useSondajes";
 
 type SubTab = "reports" | "log" | "photos";
 type Messages = { ok: string; offline: string };
@@ -99,6 +99,8 @@ export function GeologyPanel({ hole, campaign }: { hole: DrillingHole; campaign?
   const [lightbox, setLightbox] = useState<{ photoId: string; ids: string[] } | null>(null);
   const [importOpen, setImportOpen] = useState(false);
   const holesQuery = useDrillingHolesQuery();
+  // Los partes de perforación solo los ve quien tiene el permiso de Perforación; Geología solo usa el logueo.
+  const shiftReportsQuery = useHoleShiftReportsQuery(hole.id, can("sondajes"));
 
   const reports = useMemo(() => mergeGeologyReports(hole.id, reportsQuery.data ?? [], sync.queue), [hole.id, reportsQuery.data, sync.queue]);
   const log = useMemo(() => mergeGeologyLog(hole.id, logQuery.data ?? [], sync.queue), [hole.id, logQuery.data, sync.queue]);
@@ -357,6 +359,8 @@ export function GeologyPanel({ hole, campaign }: { hole: DrillingHole; campaign?
         reports={reports}
         photos={photos}
         suggestedFrom={suggestedFrom}
+        shifts={shiftReportsQuery.data ?? []}
+        log={log.rows}
         saving={busy}
         onClose={() => setForm({ open: false, report: null })}
         onSubmit={submitReport}

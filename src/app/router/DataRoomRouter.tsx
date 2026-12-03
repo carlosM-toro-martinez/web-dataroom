@@ -25,6 +25,7 @@ const SampleAnalyticsPage = lazy(() => import("@/pages/analytics/SampleAnalytics
 const AccessPage = lazy(() => import("@/pages/access/AccessPage").then((module) => ({ default: module.AccessPage })));
 const AuditPage = lazy(() => import("@/pages/audit/AuditPage").then((module) => ({ default: module.AuditPage })));
 const VoiceTestPage = lazy(() => import("@/pages/sondajes/VoiceTestPage").then((module) => ({ default: module.VoiceTestPage })));
+const BoxPhotosPage = lazy(() => import("@/pages/sondajes/BoxPhotosPage").then((module) => ({ default: module.BoxPhotosPage })));
 const SondajesHolePage = lazy(() => import("@/pages/sondajes/SondajesHolePage").then((module) => ({ default: module.SondajesHolePage })));
 import { ProtectedRoute } from "@/app/router/guards/ProtectedRoute";
 import { PublicOnlyRoute } from "@/app/router/guards/PublicOnlyRoute";
@@ -98,6 +99,7 @@ export function DataRoomRouter() {
             <Route path="/sondajes" element={<SondajesPage />} />
             <Route path="/sondajes/pozos/:holeId" element={<SondajesHolePage />} />
             <Route path="/sondajes/prueba-voz" element={<VoiceTestPage />} />
+            <Route path="/sondajes/fotos-cajas" element={<BoxPhotosPage />} />
           </Route>
 
           <Route element={<PermissionRoute module={["analisisMuestras", "misAnalisisMuestras"]} />}>

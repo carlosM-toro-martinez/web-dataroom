@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { Camera, Microscope, Save, X } from "lucide-react";
+import { Camera, Microscope, Save, Wand2, X } from "lucide-react";
 import type { DrillingHole } from "@/features/sondajes/model/sondajes.schema";
-import type { GeologyReportPayload, PhotoKind } from "@/features/sondajes/model/geology.schema";
+import type { GeologyReportPayload, LogInterval, PhotoKind } from "@/features/sondajes/model/geology.schema";
+import { buildReportDraft } from "@/features/sondajes/lib/reportDraft";
 import { PHOTO_KINDS, type GeologyReportView, type PhotoView } from "@/features/sondajes/lib/geology";
 import { isoToReportDate, reportDateToIso, todayInputDate } from "@/features/sondajes/lib/shiftReports";
 import { Field, Modal, SectionTitle, fieldClass, primaryButton, secondaryButton, toInputNumber, toNumberOrNull } from "@/features/sondajes/components/ui";
@@ -111,6 +112,8 @@ export function GeologyReportFormModal({
   reports,
   photos,
   suggestedFrom,
+  shifts = [],
+  log = [],
   saving,
   onClose,
   onSubmit
@@ -121,6 +124,9 @@ export function GeologyReportFormModal({
   reports: GeologyReportView[];
   photos: PhotoView[];
   suggestedFrom: number;
+  // Para «Autocompletar»: los partes de perforación (si el usuario puede verlos) y el logueo del pozo.
+  shifts?: Array<{ date: string; fromDepth: number; toDepth: number; rigName?: string | null; diameter?: string | null; casing?: string | null; observations?: string | null }>;
+  log?: LogInterval[];
   saving: boolean;
   onClose: () => void;
   onSubmit: (payload: GeologyReportPayload, attached: AttachedPhoto[]) => Promise<void>;
@@ -141,6 +147,36 @@ export function GeologyReportFormModal({
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, report?.id]);
+
+  const [autofillNote, setAutofillNote] = useState<string[] | null>(null);
+
+  // Rellena lo que esté vacío con los partes y el logueo; lo que ya escribió el geólogo no se toca.
+  function autofill() {
+    const previous = [...reports].filter((item) => item.id !== report?.id && isoToReportDate(item.date) < form.date).sort((a, b) => b.date.localeCompare(a.date))[0];
+    const draft = buildReportDraft({
+      date: form.date || todayInputDate(),
+      previousTo: previous?.toDepth ?? null,
+      previousDate: previous ? isoToReportDate(previous.date) : null,
+      holeStatus: hole.status,
+      shifts,
+      log,
+      startedAt: hole.startedAt ? isoToReportDate(hole.startedAt) : null
+    });
+    setForm((current) => ({
+      ...current,
+      // Las dos profundidades van juntas: se calculan para la fecha elegida (la sugerencia inicial pudo ser de otro día).
+      fromDepth: draft.fromDepth !== null && draft.toDepth !== null ? String(draft.fromDepth) : current.fromDepth,
+      toDepth: draft.fromDepth !== null && draft.toDepth !== null ? String(draft.toDepth) : current.toDepth,
+      rigName: current.rigName || draft.rigName || "",
+      diameter: current.diameter || draft.diameter || "",
+      casing: current.casing || draft.casing || "",
+      startDate: current.startDate || (draft.startDate ? isoToReportDate(draft.startDate) : ""),
+      endStatus: current.endStatus || draft.endStatus || "",
+      operationalNotes: current.operationalNotes || draft.operationalNotes,
+      geologySummary: current.geologySummary || draft.geologySummary
+    }));
+    setAutofillNote(draft.sources.length ? draft.sources : ["No hay partes ni logueo para esta fecha: no se pudo completar nada."]);
+  }
 
   const set = (key: keyof Text) => (event: { target: { value: string } }) => setForm((current) => ({ ...current, [key]: event.target.value }));
   const from = toNumberOrNull(form.fromDepth);
@@ -228,6 +264,21 @@ export function GeologyReportFormModal({
       }
     >
       <form id="geology-report-form" onSubmit={submit} className="space-y-6" noValidate>
+        <section className="rounded-2xl border border-dashed border-[var(--color-primary)]/50 p-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className={secondaryButton} onClick={autofill}>
+              <Wand2 size={15} /> Autocompletar con partes y logueo (experimental)
+            </button>
+            <span className="text-xs text-[var(--color-on-surface-variant)]">Calcula las profundidades de la fecha y completa lo que esté vacío con los partes de perforación y el logueo. Usted revisa y corrige.</span>
+          </div>
+          {autofillNote ? (
+            <ul className="mt-2 list-disc space-y-0.5 pl-5 text-xs text-[var(--color-on-surface-variant)]">
+              {autofillNote.map((note) => (
+                <li key={note}>{note}</li>
+              ))}
+            </ul>
+          ) : null}
+        </section>
         <section>
           <div className="grid gap-3 sm:grid-cols-4">
             <Field label="Fecha de reporte" error={errors.date} required>
