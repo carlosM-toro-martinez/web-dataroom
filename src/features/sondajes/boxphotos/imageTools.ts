@@ -24,8 +24,8 @@ export function autoCrop(bitmap: ImageBitmap): { rect: Rect; changed: boolean } 
   const ctx = canvas.getContext("2d", { willReadFrequently: true })!;
   ctx.drawImage(bitmap, 0, 0, w, h);
   const data = ctx.getImageData(0, 0, w, h).data;
-  const rows = new Array<number>(h).fill(0);
-  const cols = new Array<number>(w).fill(0);
+  const xsList: number[] = [];
+  const ysList: number[] = [];
   for (let y = 0; y < h; y += 1) {
     for (let x = 0; x < w; x += 1) {
       const i = (y * w + x) * 4;
@@ -35,30 +35,29 @@ export function autoCrop(bitmap: ImageBitmap): { rect: Rect; changed: boolean } 
       const blue = b > r + 25 && b >= g - 5; // las cajas
       const white = r > 165 && g > 165 && b > 165 && Math.max(r, g, b) - Math.min(r, g, b) < 40; // la etiqueta
       if (blue || white) {
-        rows[y]! += 1;
-        cols[x]! += 1;
+        xsList.push(x);
+        ysList.push(y);
       }
     }
   }
-  const span = (counts: number[], size: number, min: number) => {
-    const ok = counts.map((value) => value >= size * min);
-    const first = ok.indexOf(true);
-    const last = ok.lastIndexOf(true);
-    return first < 0 ? null : [first, last] as const;
-  };
-  const ys = span(rows, w, 0.35);
-  const xs = span(cols, h, 0.3);
   const full: Rect = { x: 0, y: 0, w: bitmap.width, h: bitmap.height };
-  if (!ys || !xs) return { rect: full, changed: false };
+  // Si casi no hay cajas ni etiqueta a la vista, no se toca la foto.
+  if (xsList.length < w * h * 0.03) return { rect: full, changed: false };
+  // Se descarta el 1 % más lejano de cada lado (manchas sueltas) y se toma el resto como la zona de las cajas.
+  // Sirve aunque la caja ocupe solo una parte de la foto y aunque esté algo inclinada.
+  const percentile = (values: number[], q: number) => {
+    const sorted = [...values].sort((a, b) => a - b);
+    return sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(q * sorted.length)))]!;
+  };
   const pad = 0.012;
-  const x0 = Math.max(0, xs[0] / w - pad);
-  const x1 = Math.min(1, (xs[1] + 1) / w + pad);
-  const y0 = Math.max(0, ys[0] / h - pad);
-  const y1 = Math.min(1, (ys[1] + 1) / h + pad);
+  const x0 = Math.max(0, percentile(xsList, 0.01) / w - pad);
+  const x1 = Math.min(1, (percentile(xsList, 0.99) + 1) / w + pad);
+  const y0 = Math.max(0, percentile(ysList, 0.01) / h - pad);
+  const y1 = Math.min(1, (percentile(ysList, 0.99) + 1) / h + pad);
   const rect: Rect = { x: Math.round(x0 * bitmap.width), y: Math.round(y0 * bitmap.height), w: Math.round((x1 - x0) * bitmap.width), h: Math.round((y1 - y0) * bitmap.height) };
   const area = (rect.w * rect.h) / (bitmap.width * bitmap.height);
   // Si lo detectado es muy pequeño o casi todo, no se recorta: es mejor no tocar que cortar de más.
-  if (area < 0.35 || area > 0.96) return { rect: full, changed: false };
+  if (area < 0.2 || area > 0.9) return { rect: full, changed: false };
   return { rect, changed: true };
 }
 
