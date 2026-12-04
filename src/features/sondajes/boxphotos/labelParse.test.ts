@@ -4,6 +4,13 @@ import { readLabel, reconcile } from "@/features/sondajes/boxphotos/labelParse";
 const HOLES = ["26DLP070", "26DLP071", "26DLP080", "26DLP086", "26DLP087"];
 
 describe("readLabel", () => {
+  it("encuentra la fecha aunque la ventana traiga también el nombre del proyecto", () => {
+    const text = (date: string) => readLabel(["POZO: 26DLP070", "CORE BOX: 01-02", "DE ML: 0.00", "A ML: 11.65", "11.65"], date, HOLES).date;
+    expect(text("DDH-2026-LIPEÑA | Fecha:05-11-26")).toBe("2026-11-05");
+    expect(text("DDH-2 026-LIPEÑA Fecha: 05 11 26")).toBe("2026-11-05");
+    expect(text("DDH-2026-LIPEÑA")).toBe(null);
+  });
+
   it("lee una etiqueta de dos cajas con lo que mira cada ventana", () => {
     const r = readLabel(["POZO: 26DLP070CORE B-26", "26DLP 070CORE BOX:29-30", "CORE BOX:29-30DE ML:108.8", "29-30DE ML:108.85A ML:116", "108.85AML16.58Empresa MineraMARTES.R."], "Fecha: 06-11-26", HOLES);
     expect(r.hole).toBe("26DLP070");

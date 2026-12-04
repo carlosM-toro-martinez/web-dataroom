@@ -49,7 +49,7 @@ export function autoCrop(bitmap: ImageBitmap): { rect: Rect; changed: boolean } 
     const sorted = [...values].sort((a, b) => a - b);
     return sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(q * sorted.length)))]!;
   };
-  const pad = 0.012;
+  const pad = 0.006;
   const x0 = Math.max(0, percentile(xsList, 0.01) / w - pad);
   const x1 = Math.min(1, (percentile(xsList, 0.99) + 1) / w + pad);
   const y0 = Math.max(0, percentile(ysList, 0.01) / h - pad);
@@ -71,7 +71,7 @@ export function cropToBlob(bitmap: ImageBitmap, rect: Rect, maxSide = 2400, qual
 export type Tile = { rgba: Uint8ClampedArray; size: number };
 
 // Pedazos cuadrados (con fondo blanco alrededor, sin estirar) de la franja de arriba, donde está la etiqueta escrita a mano.
-// Los 5 primeros son ventanas anchas que se traslapan (así cada dato aparece entero en alguna); el último es la fecha.
+// Los 5 primeros son ventanas anchas que se traslapan (así cada dato aparece entero en alguna); los dos últimos son para la fecha.
 const TILE_SIZE = 768;
 const TILE_SPECS: Array<{ x: number; y0: number; y1: number; w: number }> = [
   { x: 0.2, y0: 0, y1: 0.1, w: 0.3 },
@@ -79,7 +79,9 @@ const TILE_SPECS: Array<{ x: number; y0: number; y1: number; w: number }> = [
   { x: 0.42, y0: 0, y1: 0.1, w: 0.3 },
   { x: 0.54, y0: 0, y1: 0.1, w: 0.3 },
   { x: 0.66, y0: 0, y1: 0.1, w: 0.3 },
-  { x: 0.03, y0: 0.058, y1: 0.1, w: 0.23 }
+  // Dos ventanas para la fecha (según qué tan alta sea la etiqueta en la foto recortada).
+  { x: 0.02, y0: 0.04, y1: 0.13, w: 0.3 },
+  { x: 0.02, y0: 0.09, y1: 0.18, w: 0.3 }
 ];
 
 export function labelTiles(bitmap: ImageBitmap, rect: Rect): Tile[] {

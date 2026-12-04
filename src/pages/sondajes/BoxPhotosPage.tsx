@@ -94,7 +94,7 @@ export function BoxPhotosPage() {
       const crop = autoCrop(bitmap);
       const tiles = labelTiles(bitmap, crop.rect);
       const result = await florence.read(tiles);
-      const reading = readLabel(result.texts.slice(0, 5), result.texts[5] ?? "", holeCodes);
+      const reading = readLabel(result.texts.slice(0, 5), result.texts.slice(5).join(" | "), holeCodes);
       const fallbackDate = new Date(item.file.lastModified).toISOString().slice(0, 10);
       return {
         ...item, status: "done", crop, raw: result.texts, ms: result.ms,

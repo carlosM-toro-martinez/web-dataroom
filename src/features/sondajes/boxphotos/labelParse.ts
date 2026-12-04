@@ -40,11 +40,16 @@ function holeFrom(text: string, known: string[]): string | null {
 }
 
 function dateFrom(text: string): string | null {
-  const match = text.match(/(\d{1,2})\s*[-–./:]?\s*(\d{1,2})\s*[-–./:]?\s*(\d{2})(?!\d)/);
-  if (!match) return null;
-  const [d, m, y] = [Number(match[1]), Number(match[2]), Number(match[3])];
-  if (d < 1 || d > 31 || m < 1 || m > 12) return null;
-  return `20${String(y).padStart(2, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+  // Puede venir con otras palabras alrededor («DDH-2026-LIPEÑA | Fecha:05-11-26»): se prueban todas las fechas posibles
+  // y se prefiere la que va después de la palabra «fecha».
+  const found: Array<{ iso: string; afterWord: boolean }> = [];
+  const word = text.search(/f?e?ch[a4]/i);
+  for (const match of text.matchAll(/(\d{1,2})(?:\s*[-–./:]\s*|\s+)(\d{1,2})(?:\s*[-–./:]\s*|\s+)(\d{2})(?!\d)/g)) {
+    const [d, m, y] = [Number(match[1]), Number(match[2]), Number(match[3])];
+    if (d < 1 || d > 31 || m < 1 || m > 12 || y < 24 || y > 35) continue;
+    found.push({ iso: `20${String(y).padStart(2, "0")}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`, afterWord: word >= 0 && (match.index ?? 0) >= word });
+  }
+  return (found.find((item) => item.afterWord) ?? found[0])?.iso ?? null;
 }
 
 type Candidate<T> = { value: T; complete: boolean };
