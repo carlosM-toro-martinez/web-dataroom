@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router-dom";
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle2, Plus, Save, Trash2, Wand2 } from "lucide-react";
 import { useAuth } from "@/features/auth/context/AuthContext";
@@ -51,7 +52,8 @@ export function VoiceLogPanel({ text }: { text: string }) {
   const { user, can } = useAuth();
   const { showError, showSuccess } = useToast();
   const holes = useDrillingHolesQuery();
-  const [holeId, setHoleId] = useState("");
+  const [urlParams] = useSearchParams();
+  const [holeId, setHoleId] = useState(urlParams.get("hole") ?? "");
   const logQuery = useGeologyLogQuery(holeId, Boolean(holeId));
   const sync = useGeologySync();
   const saveLog = useSaveGeologyLogMutation();
