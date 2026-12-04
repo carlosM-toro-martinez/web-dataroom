@@ -203,6 +203,8 @@ export async function buildDailyReport(input: DailyReportInput): Promise<Blob> {
     sectionSheet.getCell("A6").value = null;
     const id = workbook.addImage({ buffer: input.section.buffer, extension: "jpeg" });
     sectionSheet.addImage(id, { tl: { col: 1.02, row: 5.1 } as never, ext: size, editAs: "oneCell" });
+  } else {
+    sectionSheet.getCell("A6").value = "EN ACTUALIZACION";
   }
 
   const buffer = await workbook.xlsx.writeBuffer();
