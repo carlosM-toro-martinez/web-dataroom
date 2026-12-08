@@ -23,6 +23,7 @@ import {
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { useTheme } from "@/shared/theme/ThemeProvider";
 import { UserRouteMenu } from "@/shared/ui/UserRouteMenu";
+import { ParteDiarioLink } from "@/shared/ui/ParteDiarioLink";
 import { homePathFor, type PermissionModule } from "@/features/auth/lib/permissions";
 import { PAGE_CONTAINER } from "@/shared/ui/pageLayout";
 
@@ -129,6 +130,7 @@ export function AppTopBar() {
               {route.label}
             </Link>
           ))}
+          <ParteDiarioLink className={`${tabBase} ${tabIdle}`} />
           {adminRoutes.length ? (
             <div className="relative" ref={adminRef}>
               <button
@@ -210,6 +212,7 @@ export function AppTopBar() {
               </div>
             );
           })}
+          <ParteDiarioLink className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-[var(--color-on-surface)] hover:bg-[var(--color-surface-container-high)]" />
         </nav>
       ) : null}
 

@@ -17,6 +17,7 @@ import {
 import { getPostLogoutPath } from "@/app/router/domainConfig";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { homePathFor, type PermissionModule } from "@/features/auth/lib/permissions";
+import { ParteDiarioLink } from "@/shared/ui/ParteDiarioLink";
 
 type RouteItem = {
   label: string;
@@ -188,6 +189,13 @@ export function UserRouteMenu({
                 </Link>
               );
             })}
+            <ParteDiarioLink
+              className="flex items-center gap-2 rounded px-3 py-2 text-sm font-semibold text-[var(--color-on-surface)] transition hover:bg-[var(--color-surface-container-high)]"
+              onClick={() => {
+                setOpen(false);
+                onNavigate?.();
+              }}
+            />
           </div>
           ) : null}
           <button
