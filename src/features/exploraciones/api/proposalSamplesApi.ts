@@ -482,6 +482,20 @@ export async function getSurfaceSamples(params?: {
   return parseList(response.data, (item) => surfaceSampleSchema.parse(item));
 }
 
+// Avisa al servidor de las muestras que no se pudieron enviar y por que (queda en la bitacora del sistema).
+export async function reportSyncFailures(
+  items: Array<{ localId: string; name?: string; module?: string; message: string }>
+) {
+  await httpClient.post(apiEndpoints.exploraciones.syncFailures, {
+    items: items.slice(0, 50).map((item) => ({
+      localId: item.localId.slice(0, 120),
+      name: item.name?.slice(0, 200),
+      module: item.module,
+      message: item.message.slice(0, 1500)
+    }))
+  });
+}
+
 export async function createSurfaceSampleWithResults(payload: SurfaceSampleWithResultsPayload) {
   const response = await httpClient.post(
     apiEndpoints.exploraciones.surfaceProposalSamplesWithResults,

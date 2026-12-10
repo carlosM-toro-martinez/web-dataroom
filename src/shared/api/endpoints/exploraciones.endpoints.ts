@@ -94,6 +94,7 @@ export const exploracionesEndpoints = {
   surfaceProposalSamplesExploration: "/api/surface-sample/samples/exploration",
   surfaceProposalSamplesProduction: "/api/surface-sample/samples/production",
   surfaceProposalSamplesWithResults: "/api/surface-sample/samples/with-results",
+  syncFailures: "/api/exploraciones/sync-failures",
   surfaceProposalSampleById: (id: string) => `/api/surface-sample/samples/${id}`,
   surfaceProposalSampleWithResultsById: (id: string) =>
     `/api/surface-sample/samples/${id}/with-results`,

@@ -308,7 +308,9 @@ export interface SurfaceLabAssignmentPayload {
 }
 
 export interface InteriorSampleWithResultsPayload {
-  interiorLaborId: string;
+  interiorLaborId?: string;
+  // Labor creada sin internet: el servidor la busca por nombre y, si no existe, la crea.
+  place?: { area: string; level: string; labor: string };
   interiorObjectiveId: string;
   category?: SampleCategory;
   name?: string;
@@ -363,7 +365,9 @@ export interface CreateSampleResultPayload {
 }
 
 export interface SurfaceSampleWithResultsPayload {
-  surfaceLaborId: string;
+  surfaceLaborId?: string;
+  // Labor creada sin internet: el servidor la busca por nombre y, si no existe, la crea.
+  place?: { area: string; level: string; labor: string };
   surfaceObjectiveId: string;
   category?: SampleCategory;
   name?: string;

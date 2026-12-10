@@ -13,6 +13,7 @@ import {
   createSurfaceLevel,
   createSurfaceObjective,
   createSurfaceSampleWithResults,
+  reportSyncFailures,
   updateInteriorSampleWithResults,
   updateSurfaceSampleWithResults
 } from "@/features/exploraciones/api/proposalSamplesApi";
@@ -351,6 +352,15 @@ function sanitizeSurfaceAssignments(value: unknown) {
   });
 }
 
+function readPlace(value: unknown) {
+  if (!value || typeof value !== "object") return undefined;
+  const source = value as Record<string, unknown>;
+  const area = typeof source.area === "string" ? source.area.trim() : "";
+  const level = typeof source.level === "string" ? source.level.trim() : "";
+  const labor = typeof source.labor === "string" ? source.labor.trim() : "";
+  return area && level && labor ? { area, level, labor } : undefined;
+}
+
 function sanitizeSamplePayload(action: OfflineProposalAction, payload: ProposalPayload) {
   const source = payload as Record<string, unknown>;
   if (source.priority !== undefined && !samplePriorities.has(String(source.priority))) {
@@ -371,22 +381,24 @@ function sanitizeSamplePayload(action: OfflineProposalAction, payload: ProposalP
   };
 
   if (action.module === "interior") {
-    assertUuid(source.interiorLaborId, "interiorLaborId");
+    const interiorPlace = readPlace(source.place);
+    if (!interiorPlace) assertUuid(source.interiorLaborId, "interiorLaborId");
     assertUuid(source.interiorObjectiveId, "interiorObjectiveId");
     return {
       ...common,
-      interiorLaborId: source.interiorLaborId,
+      ...(interiorPlace ? { place: interiorPlace } : { interiorLaborId: source.interiorLaborId }),
       interiorObjectiveId: source.interiorObjectiveId,
       labAssignments: sanitizeInteriorAssignments(source.labAssignments)
     } as ProposalPayload;
   }
 
   if (action.module === "surface") {
-    assertUuid(source.surfaceLaborId, "surfaceLaborId");
+    const surfacePlace = readPlace(source.place);
+    if (!surfacePlace) assertUuid(source.surfaceLaborId, "surfaceLaborId");
     assertUuid(source.surfaceObjectiveId, "surfaceObjectiveId");
     return {
       ...common,
-      surfaceLaborId: source.surfaceLaborId,
+      ...(surfacePlace ? { place: surfacePlace } : { surfaceLaborId: source.surfaceLaborId }),
       surfaceObjectiveId: source.surfaceObjectiveId,
       labAssignments: sanitizeSurfaceAssignments(source.labAssignments)
     } as ProposalPayload;
@@ -626,7 +638,9 @@ const hierarchyParentField = {
 // Que se sabe de un ID temporal: primero el catalogo guardado en el equipo, luego la accion que lo creo.
 function infoForLocalId(localId: string, ctx: SyncContext): CatalogInfo | undefined {
   const catalog = ctx.catalogs.find(
-    (item) => item.localId === localId && (item.entity === "area" || item.entity === "level" || item.entity === "labor")
+    (item) =>
+      (item.localId === localId || item.remoteId === localId) &&
+      (item.entity === "area" || item.entity === "level" || item.entity === "labor")
   );
   if (catalog) {
     return {
@@ -658,140 +672,43 @@ function infoForLocalId(localId: string, ctx: SyncContext): CatalogInfo | undefi
   };
 }
 
-function fallbackAbbreviation(name: string) {
-  const token = normalizeCatalogText(name).toUpperCase().replace(/[^A-Z0-9]+/g, "");
-  return (token || "N").slice(0, 12);
+// Area, nivel y labor (por nombre) de un ID temporal, subiendo por sus padres.
+function placeForLocalId(localId: string, ctx: SyncContext) {
+  const labor = infoForLocalId(localId, ctx);
+  if (!labor || labor.entity !== "labor" || !labor.parentId) return undefined;
+  const level = infoForLocalId(labor.parentId, ctx);
+  if (!level || level.entity !== "level" || !level.parentId) return undefined;
+  const area = infoForLocalId(level.parentId, ctx);
+  if (!area || area.entity !== "area") return undefined;
+  return { area: area.name, level: level.name, labor: labor.name };
 }
 
-// Devuelve el ID real de un area, nivel o labor: lo busca por nombre y, si no existe en el sistema, lo crea.
-async function ensureRemoteCatalog(
-  module: "interior" | "surface",
-  info: CatalogInfo,
-  parentRemoteId: string | undefined,
-  ctx: SyncContext
-): Promise<string | undefined> {
-  const name = info.name.trim();
-  if (!name) return undefined;
-  const parentField = info.entity === "area" ? undefined : hierarchyParentField[module][info.entity];
-  if (parentField && !parentRemoteId) return undefined;
-  const payload: Record<string, unknown> = {
-    name,
-    abbreviation: info.abbreviation?.trim() || fallbackAbbreviation(name),
-    ...(info.description ? { description: info.description } : {}),
-    ...(info.entity === "area" ? { category: info.category ?? "EXPLORATION" } : {}),
-    ...(info.entity === "level" && typeof info.elevation === "number" ? { elevation: info.elevation } : {}),
-    ...(parentField ? { [parentField]: parentRemoteId } : {})
-  };
-  const probe: OfflineProposalAction = {
-    localId: `resolve-${info.entity}`,
-    module,
-    entity: info.entity,
-    payload,
-    synced: false,
-    createdAt: "",
-    updatedAt: ""
-  };
-  const existing = findExistingCatalog(probe, payload, ctx.catalogs, ctx.idMap);
-  if (existing?.remoteId) return existing.remoteId;
-  let created: Awaited<ReturnType<typeof runCreate>>;
-  try {
-    created = await runCreate(probe, payload);
-  } catch (error) {
-    if (isConnectivityIssue(error)) throw error;
-    throw new Error(`No se pudo crear ${getEntityLabel(info.entity)} «${name}» en el sistema: ${toErrorMessage(error)}`);
-  }
-  if (!created?.id) return undefined;
-  // Lo creado queda en el cache local para que las demas muestras lo encuentren sin crearlo otra vez.
-  ctx.catalogs.push({
-    localId: `cache-${module}-${info.entity}-${created.id}`,
-    remoteId: created.id,
-    module,
-    entity: info.entity,
-    name,
-    abbreviation: payload.abbreviation as string,
-    category: info.category,
-    parentRemoteId,
-    synced: true,
-    createdAt: new Date().toISOString(),
-    updatedAt: new Date().toISOString()
-  });
-  return created.id;
-}
-
-async function resolveLocalId(
-  module: "interior" | "surface",
-  localId: string,
-  ctx: SyncContext,
-  depth = 0
-): Promise<string | undefined> {
-  const known = ctx.idMap.get(localId);
-  if (known) return known;
-  if (depth > 4) return undefined;
-  const info = infoForLocalId(localId, ctx);
-  if (!info) return undefined;
-  let parentRemoteId: string | undefined;
-  if (info.parentId) {
-    parentRemoteId = isLocalOnlyId(info.parentId)
-      ? await resolveLocalId(module, info.parentId, ctx, depth + 1)
-      : ctx.idMap.get(info.parentId) ?? info.parentId;
-  }
-  const remoteId = await ensureRemoteCatalog(module, info, parentRemoteId, ctx);
-  if (remoteId) ctx.idMap.set(localId, remoteId);
-  return remoteId;
-}
-
-// Ultimo recurso: el nombre de la muestra ("AREA - NIVEL - LABOR - 3") dice a que labor pertenece.
-async function resolveLaborFromSampleName(
-  module: "interior" | "surface",
-  payload: Record<string, unknown>,
-  ctx: SyncContext
-): Promise<string | undefined> {
-  const name = typeof payload.name === "string" ? payload.name : "";
+// Si el equipo ya no recuerda la labor, el nombre de la muestra ("AREA - NIVEL - LABOR - 3") la describe.
+function placeFromSampleName(name: unknown) {
+  if (typeof name !== "string") return undefined;
   const parts = name.split(" - ").map((part) => part.trim());
-  if (parts.length < 4) return undefined;
-  const category = ((payload.category as SampleCategory | undefined) ?? "EXPLORATION");
-  const [areaName, levelName] = parts;
-  const laborName = parts.slice(2, -1).join(" - ");
-  const same = (catalogName: string, text: string) =>
-    normalizeCatalogText(catalogName.replace(/\s*\([^)]*\)/g, "")) === normalizeCatalogText(text);
-  const pick = (entity: "area" | "level" | "labor", text: string, parentRemoteId?: string) =>
-    ctx.catalogs.find(
-      (item) =>
-        item.remoteId &&
-        item.module === module &&
-        item.entity === entity &&
-        same(item.name, text) &&
-        (entity === "area" ? !item.category || item.category === category : item.parentRemoteId === parentRemoteId)
-    );
-  const area = pick("area", areaName!);
-  if (!area?.remoteId) return undefined;
-  const level = pick("level", levelName!, area.remoteId);
-  if (!level?.remoteId) return undefined;
-  const labor = pick("labor", laborName, level.remoteId);
-  if (labor?.remoteId) return labor.remoteId;
-  return ensureRemoteCatalog(module, { entity: "labor", name: laborName, category }, level.remoteId, ctx);
+  if (parts.length < 4 || parts.some((part) => !part)) return undefined;
+  return { area: parts[0]!, level: parts[1]!, labor: parts.slice(2, -1).join(" - ") };
 }
 
-// Cambia los IDs temporales de la muestra por los reales; si la labor no existe en el sistema, la crea.
+// Una muestra cuya labor se creo sin internet viaja con los NOMBRES de area, nivel y labor: el servidor las busca
+// y, si no existen, las crea en la misma peticion. Asi el servidor decide y el error que se ve es el suyo.
 async function resolveSampleReferences(action: OfflineProposalAction, payload: ProposalPayload, ctx: SyncContext) {
   if (action.entity !== "sample" || (action.module !== "interior" && action.module !== "surface")) return payload;
-  const module = action.module;
   const next = { ...(payload as Record<string, unknown>) };
-  const laborField = module === "interior" ? "interiorLaborId" : "surfaceLaborId";
+  const laborField = action.module === "interior" ? "interiorLaborId" : "surfaceLaborId";
   const current = next[laborField];
-  if (isLocalOnlyId(current)) {
-    const resolved =
-      (await resolveLocalId(module, current as string, ctx)) ?? (await resolveLaborFromSampleName(module, next, ctx));
-    if (!resolved) {
-      throw new Error(
-        `La labor de la muestra «${String(next.name ?? "sin nombre")}» (ID temporal ${String(current)}) no se encontro en este equipo ` +
-          "y tampoco se pudo deducir del nombre de la muestra, asi que no se puede ubicar ni crear en el sistema. " +
-          "Edita la muestra y vuelve a elegir la labor con internet."
-      );
-    }
-    next[laborField] = resolved;
-    ctx.idMap.set(current as string, resolved);
+  if (!isLocalOnlyId(current)) return next as ProposalPayload;
+
+  const place = placeForLocalId(current as string, ctx) ?? placeFromSampleName(next.name);
+  if (!place) {
+    throw new Error(
+      `La labor de la muestra «${String(next.name ?? "sin nombre")}» (ID temporal ${String(current)}) no se encontro en este equipo ` +
+        "y el nombre de la muestra no permite deducirla. Edita la muestra y vuelve a elegir la labor con internet."
+    );
   }
+  delete next[laborField];
+  next.place = place;
   return next as ProposalPayload;
 }
 
@@ -828,6 +745,7 @@ export async function syncPendingProposalSamples(
   let catalogSynced = 0;
   let catalogFailed = 0;
   const sampleErrors: string[] = [];
+  const failedReports: Array<{ localId: string; name?: string; module?: string; message: string }> = [];
 
   for (const action of pending) {
     if (!action.id) continue;
@@ -870,6 +788,12 @@ export async function syncPendingProposalSamples(
       if (action.entity === "sample") {
         sampleFailed += 1;
         sampleErrors.push(message);
+        failedReports.push({
+          localId: action.localId,
+          name: typeof (action.payload as Record<string, unknown>).name === "string" ? ((action.payload as Record<string, unknown>).name as string) : undefined,
+          module: action.module,
+          message
+        });
         await markProposalSampleSyncError(action.localId, message);
       } else {
         catalogFailed += 1;
@@ -877,6 +801,9 @@ export async function syncPendingProposalSamples(
       await markProposalActionSyncError(action.id, message);
     }
   }
+
+  // El motivo real tambien queda en el sistema; si esto falla no afecta la sincronizacion.
+  if (failedReports.length > 0) await reportSyncFailures(failedReports).catch(() => undefined);
 
   return {
     total: pending.length,
