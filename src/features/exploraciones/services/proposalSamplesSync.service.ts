@@ -19,6 +19,7 @@ import {
 import {
   getPendingProposalActions,
   getProposalCatalogs,
+  getSyncedCatalogIdPairs,
   markSeedProposalCatalogActionsAsSynced,
   markProposalActionAsSynced,
   markProposalActionSyncError,
@@ -586,6 +587,10 @@ export async function syncPendingProposalSamples(
   const idMap = new Map<string, string>();
   catalogs.forEach((item) => {
     if (item.remoteId) idMap.set(item.localId, item.remoteId);
+  });
+  // Catalogos ya sincronizados cuyo ID temporal ya no esta en el cache local
+  (await getSyncedCatalogIdPairs()).forEach(({ localId, remoteId }) => {
+    if (!idMap.has(localId)) idMap.set(localId, remoteId);
   });
   hydrateCatalogIdMap(catalogs, idMap);
 

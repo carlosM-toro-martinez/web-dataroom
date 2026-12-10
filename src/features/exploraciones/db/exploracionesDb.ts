@@ -315,8 +315,10 @@ export async function cacheProposalCatalogs(items: Array<Omit<OfflineProposalCat
       : undefined;
 
     if (existing?.id) {
+      // Conserva el localId original: las muestras offline pueden seguir apuntando a ese ID temporal.
+      const { localId: _ignoredLocalId, ...rest } = item;
       await exploracionesDb.proposalCatalogs.update(existing.id, {
-        ...item,
+        ...rest,
         synced: true,
         updatedAt: now
       });
@@ -413,6 +415,13 @@ export async function getProposalSamples() {
 
 export async function getPendingProposalActions(limit = 500) {
   return exploracionesDb.proposalActions.filter((item) => !item.synced).limit(limit).toArray();
+}
+
+export async function getSyncedCatalogIdPairs() {
+  const actions = await exploracionesDb.proposalActions
+    .filter((item) => item.synced && item.entity !== "sample" && Boolean(item.remoteId))
+    .toArray();
+  return actions.map((item) => ({ localId: item.localId, remoteId: item.remoteId as string }));
 }
 
 export async function markSeedProposalCatalogActionsAsSynced() {
