@@ -17,6 +17,7 @@ import {
   updateSurfaceSampleWithResults
 } from "@/features/exploraciones/api/proposalSamplesApi";
 import {
+  getCatalogActions,
   getPendingProposalActions,
   getProposalCatalogs,
   getSyncedCatalogIdPairs,
@@ -569,6 +570,188 @@ async function runCreate(action: OfflineProposalAction, payload: ProposalPayload
   throw new Error(`Accion offline no soportada: ${action.module}/${action.entity}`);
 }
 
+type SyncContext = {
+  catalogs: OfflineProposalCatalog[];
+  catalogActions: OfflineProposalAction[];
+  idMap: Map<string, string>;
+};
+
+type CatalogInfo = {
+  entity: "area" | "level" | "labor";
+  name: string;
+  abbreviation?: string;
+  description?: string;
+  elevation?: number;
+  category?: SampleCategory;
+  parentId?: string;
+};
+
+const hierarchyParentField = {
+  interior: { level: "interiorAreaId", labor: "interiorLevelId" },
+  surface: { level: "surfaceAreaId", labor: "surfaceLevelId" }
+} as const;
+
+// Que se sabe de un ID temporal: primero el catalogo guardado en el equipo, luego la accion que lo creo.
+function infoForLocalId(localId: string, ctx: SyncContext): CatalogInfo | undefined {
+  const catalog = ctx.catalogs.find(
+    (item) => item.localId === localId && (item.entity === "area" || item.entity === "level" || item.entity === "labor")
+  );
+  if (catalog) {
+    return {
+      entity: catalog.entity as CatalogInfo["entity"],
+      name: catalog.name,
+      abbreviation: catalog.abbreviation,
+      description: catalog.description,
+      elevation: catalog.elevation,
+      category: catalog.category,
+      parentId: catalog.parentLocalId ?? catalog.parentRemoteId
+    };
+  }
+  const action = ctx.catalogActions.find(
+    (item) => item.localId === localId && (item.entity === "area" || item.entity === "level" || item.entity === "labor")
+  );
+  if (!action) return undefined;
+  const source = action.payload as Record<string, unknown>;
+  const field = action.module === "interior" || action.module === "surface"
+    ? hierarchyParentField[action.module][action.entity as "level" | "labor"]
+    : undefined;
+  return {
+    entity: action.entity as CatalogInfo["entity"],
+    name: String(source.name ?? ""),
+    abbreviation: typeof source.abbreviation === "string" ? source.abbreviation : undefined,
+    description: typeof source.description === "string" ? source.description : undefined,
+    elevation: typeof source.elevation === "number" ? source.elevation : undefined,
+    category: source.category as SampleCategory | undefined,
+    parentId: field ? (source[field] as string | undefined) : undefined
+  };
+}
+
+function fallbackAbbreviation(name: string) {
+  const token = normalizeCatalogText(name).toUpperCase().replace(/[^A-Z0-9]+/g, "");
+  return (token || "N").slice(0, 12);
+}
+
+// Devuelve el ID real de un area, nivel o labor: lo busca por nombre y, si no existe en el sistema, lo crea.
+async function ensureRemoteCatalog(
+  module: "interior" | "surface",
+  info: CatalogInfo,
+  parentRemoteId: string | undefined,
+  ctx: SyncContext
+): Promise<string | undefined> {
+  const name = info.name.trim();
+  if (!name) return undefined;
+  const parentField = info.entity === "area" ? undefined : hierarchyParentField[module][info.entity];
+  if (parentField && !parentRemoteId) return undefined;
+  const payload: Record<string, unknown> = {
+    name,
+    abbreviation: info.abbreviation?.trim() || fallbackAbbreviation(name),
+    ...(info.description ? { description: info.description } : {}),
+    ...(info.entity === "area" ? { category: info.category ?? "EXPLORATION" } : {}),
+    ...(info.entity === "level" && typeof info.elevation === "number" ? { elevation: info.elevation } : {}),
+    ...(parentField ? { [parentField]: parentRemoteId } : {})
+  };
+  const probe: OfflineProposalAction = {
+    localId: `resolve-${info.entity}`,
+    module,
+    entity: info.entity,
+    payload,
+    synced: false,
+    createdAt: "",
+    updatedAt: ""
+  };
+  const existing = findExistingCatalog(probe, payload, ctx.catalogs, ctx.idMap);
+  if (existing?.remoteId) return existing.remoteId;
+  const created = await runCreate(probe, payload);
+  if (!created?.id) return undefined;
+  // Lo creado queda en el cache local para que las demas muestras lo encuentren sin crearlo otra vez.
+  ctx.catalogs.push({
+    localId: `cache-${module}-${info.entity}-${created.id}`,
+    remoteId: created.id,
+    module,
+    entity: info.entity,
+    name,
+    abbreviation: payload.abbreviation as string,
+    category: info.category,
+    parentRemoteId,
+    synced: true,
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  });
+  return created.id;
+}
+
+async function resolveLocalId(
+  module: "interior" | "surface",
+  localId: string,
+  ctx: SyncContext,
+  depth = 0
+): Promise<string | undefined> {
+  const known = ctx.idMap.get(localId);
+  if (known) return known;
+  if (depth > 4) return undefined;
+  const info = infoForLocalId(localId, ctx);
+  if (!info) return undefined;
+  let parentRemoteId: string | undefined;
+  if (info.parentId) {
+    parentRemoteId = isLocalOnlyId(info.parentId)
+      ? await resolveLocalId(module, info.parentId, ctx, depth + 1)
+      : ctx.idMap.get(info.parentId) ?? info.parentId;
+  }
+  const remoteId = await ensureRemoteCatalog(module, info, parentRemoteId, ctx);
+  if (remoteId) ctx.idMap.set(localId, remoteId);
+  return remoteId;
+}
+
+// Ultimo recurso: el nombre de la muestra ("AREA - NIVEL - LABOR - 3") dice a que labor pertenece.
+async function resolveLaborFromSampleName(
+  module: "interior" | "surface",
+  payload: Record<string, unknown>,
+  ctx: SyncContext
+): Promise<string | undefined> {
+  const name = typeof payload.name === "string" ? payload.name : "";
+  const parts = name.split(" - ").map((part) => part.trim());
+  if (parts.length < 4) return undefined;
+  const category = ((payload.category as SampleCategory | undefined) ?? "EXPLORATION");
+  const [areaName, levelName] = parts;
+  const laborName = parts.slice(2, -1).join(" - ");
+  const same = (catalogName: string, text: string) =>
+    normalizeCatalogText(catalogName.replace(/\s*\([^)]*\)/g, "")) === normalizeCatalogText(text);
+  const pick = (entity: "area" | "level" | "labor", text: string, parentRemoteId?: string) =>
+    ctx.catalogs.find(
+      (item) =>
+        item.remoteId &&
+        item.module === module &&
+        item.entity === entity &&
+        same(item.name, text) &&
+        (entity === "area" ? !item.category || item.category === category : item.parentRemoteId === parentRemoteId)
+    );
+  const area = pick("area", areaName!);
+  if (!area?.remoteId) return undefined;
+  const level = pick("level", levelName!, area.remoteId);
+  if (!level?.remoteId) return undefined;
+  const labor = pick("labor", laborName, level.remoteId);
+  if (labor?.remoteId) return labor.remoteId;
+  return ensureRemoteCatalog(module, { entity: "labor", name: laborName, category }, level.remoteId, ctx);
+}
+
+// Cambia los IDs temporales de la muestra por los reales; si la labor no existe en el sistema, la crea.
+async function resolveSampleReferences(action: OfflineProposalAction, payload: ProposalPayload, ctx: SyncContext) {
+  if (action.entity !== "sample" || (action.module !== "interior" && action.module !== "surface")) return payload;
+  const module = action.module;
+  const next = { ...(payload as Record<string, unknown>) };
+  const laborField = module === "interior" ? "interiorLaborId" : "surfaceLaborId";
+  const current = next[laborField];
+  if (isLocalOnlyId(current)) {
+    const resolved =
+      (await resolveLocalId(module, current as string, ctx)) ?? (await resolveLaborFromSampleName(module, next, ctx));
+    if (resolved) {
+      next[laborField] = resolved;
+      ctx.idMap.set(current as string, resolved);
+    }
+  }
+  return next as ProposalPayload;
+}
+
 export async function syncPendingProposalSamples(
   options: SyncProposalSamplesOptions = {}
 ): Promise<SyncProposalSamplesResult> {
@@ -593,6 +776,7 @@ export async function syncPendingProposalSamples(
     if (!idMap.has(localId)) idMap.set(localId, remoteId);
   });
   hydrateCatalogIdMap(catalogs, idMap);
+  const ctx: SyncContext = { catalogs, catalogActions: await getCatalogActions(), idMap };
 
   let synced = 0;
   let failed = 0;
@@ -605,7 +789,10 @@ export async function syncPendingProposalSamples(
   for (const action of pending) {
     if (!action.id) continue;
     try {
-      const payload = preparePayloadForSync(action, resolvePayloadIds(action.payload, idMap));
+      const payload = preparePayloadForSync(
+        action,
+        await resolveSampleReferences(action, resolvePayloadIds(action.payload, idMap), ctx)
+      );
       const existingCatalog = findExistingCatalog(action, payload, catalogs, idMap);
       if (existingCatalog?.remoteId) {
         await markProposalActionAsSynced(action.id, existingCatalog.remoteId);

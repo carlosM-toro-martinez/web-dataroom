@@ -424,6 +424,11 @@ export async function getSyncedCatalogIdPairs() {
   return actions.map((item) => ({ localId: item.localId, remoteId: item.remoteId as string }));
 }
 
+// Acciones de catalogo (areas, niveles, labores...) sincronizadas o no: sirven para saber que nombre tenia un ID temporal.
+export async function getCatalogActions() {
+  return exploracionesDb.proposalActions.filter((item) => item.entity !== "sample").toArray();
+}
+
 export async function markSeedProposalCatalogActionsAsSynced() {
   const now = new Date().toISOString();
   const seedActions = await exploracionesDb.proposalActions
