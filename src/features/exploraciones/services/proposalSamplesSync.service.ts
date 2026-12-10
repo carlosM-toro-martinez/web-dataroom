@@ -66,10 +66,29 @@ function isConnectivityIssue(error: unknown) {
   return false;
 }
 
-function toErrorMessage(error: unknown) {
-  if (error instanceof ApiError) return error.message;
-  if (error instanceof Error) return error.message;
-  return "Error desconocido al sincronizar exploraciones.";
+// Motivo real del fallo: lo que respondio el servidor, el codigo HTTP y el paso donde ocurrio.
+function describeDetails(details: unknown) {
+  if (!details || typeof details !== "object") return "";
+  const data = details as Record<string, unknown>;
+  const extra = data.issues ?? data.errors ?? data.details ?? data.fields;
+  if (!extra) return "";
+  try {
+    const text = JSON.stringify(extra);
+    return text.length > 240 ? `${text.slice(0, 240)}...` : text;
+  } catch {
+    return "";
+  }
+}
+
+function toErrorMessage(error: unknown, step?: string) {
+  const where = step ? ` (paso: ${step})` : "";
+  if (error instanceof ApiError) {
+    const status = error.statusCode ? ` [HTTP ${error.statusCode}]` : "";
+    const details = describeDetails(error.details);
+    return `${error.message}${status}${details ? ` Detalle: ${details}` : ""}${where}`;
+  }
+  if (error instanceof Error) return `${error.message}${where}`;
+  return `Error desconocido al sincronizar exploraciones.${where}`;
 }
 
 function normalizeCatalogText(value?: unknown) {
@@ -389,6 +408,19 @@ function preparePayloadForSync(action: OfflineProposalAction, payload: ProposalP
   return sanitizeSamplePayload(action, payload);
 }
 
+function getEntityLabel(entity: ProposalEntity) {
+  const labels: Record<string, string> = {
+    element: "el elemento",
+    area: "el area",
+    level: "el nivel",
+    labor: "la labor",
+    objective: "el objetivo",
+    laboratory: "el laboratorio",
+    sample: "la muestra"
+  };
+  return labels[entity] ?? entity;
+}
+
 function findExistingCatalog(
   action: OfflineProposalAction,
   payload: ProposalPayload,
@@ -661,7 +693,13 @@ async function ensureRemoteCatalog(
   };
   const existing = findExistingCatalog(probe, payload, ctx.catalogs, ctx.idMap);
   if (existing?.remoteId) return existing.remoteId;
-  const created = await runCreate(probe, payload);
+  let created: Awaited<ReturnType<typeof runCreate>>;
+  try {
+    created = await runCreate(probe, payload);
+  } catch (error) {
+    if (isConnectivityIssue(error)) throw error;
+    throw new Error(`No se pudo crear ${getEntityLabel(info.entity)} «${name}» en el sistema: ${toErrorMessage(error)}`);
+  }
   if (!created?.id) return undefined;
   // Lo creado queda en el cache local para que las demas muestras lo encuentren sin crearlo otra vez.
   ctx.catalogs.push({
@@ -744,10 +782,15 @@ async function resolveSampleReferences(action: OfflineProposalAction, payload: P
   if (isLocalOnlyId(current)) {
     const resolved =
       (await resolveLocalId(module, current as string, ctx)) ?? (await resolveLaborFromSampleName(module, next, ctx));
-    if (resolved) {
-      next[laborField] = resolved;
-      ctx.idMap.set(current as string, resolved);
+    if (!resolved) {
+      throw new Error(
+        `La labor de la muestra «${String(next.name ?? "sin nombre")}» (ID temporal ${String(current)}) no se encontro en este equipo ` +
+          "y tampoco se pudo deducir del nombre de la muestra, asi que no se puede ubicar ni crear en el sistema. " +
+          "Edita la muestra y vuelve a elegir la labor con internet."
+      );
     }
+    next[laborField] = resolved;
+    ctx.idMap.set(current as string, resolved);
   }
   return next as ProposalPayload;
 }
@@ -788,6 +831,7 @@ export async function syncPendingProposalSamples(
 
   for (const action of pending) {
     if (!action.id) continue;
+    let step = "preparando la muestra";
     try {
       const payload = preparePayloadForSync(
         action,
@@ -803,6 +847,7 @@ export async function syncPendingProposalSamples(
         continue;
       }
 
+      step = action.entity === "sample" ? "enviando la muestra al sistema" : `creando ${getEntityLabel(action.entity)} «${String((payload as Record<string, unknown>).name ?? "")}» en el sistema`;
       const response = await runCreate(action, payload);
       const remoteId = response?.id;
       const code = "code" in response && typeof response.code === "string" ? response.code : undefined;
@@ -821,7 +866,7 @@ export async function syncPendingProposalSamples(
     } catch (error) {
       if (isConnectivityIssue(error)) continue;
       failed += 1;
-      const message = toErrorMessage(error);
+      const message = toErrorMessage(error, step);
       if (action.entity === "sample") {
         sampleFailed += 1;
         sampleErrors.push(message);
