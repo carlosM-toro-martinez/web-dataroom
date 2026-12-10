@@ -3,7 +3,7 @@ const CACHE_NAME = `minera-marte-pwa-${APP_VERSION}`;
 const TILE_CACHE_NAME = "minera-marte-map-tiles-v1";
 // Cachés que NO se borran al publicar una versión nueva: el modelo de voz descargado en el teléfono (cientos de MB).
 const KEEP_CACHE_PREFIXES = ["transformers-cache"];
-const APP_SHELL = ["/login", "/manifest.webmanifest", "/icons/app-icon-192.png", "/icons/app-icon-512.png"];
+const APP_SHELL = ["/login", "/manifest.webmanifest", "/icons/app-icon-192.png", "/icons/app-icon-512.png", "/icons/app-icon-maskable-192.png", "/icons/app-icon-maskable-512.png"];
 const TILE_HOSTS = new Set(["a.tile.openstreetmap.org", "b.tile.openstreetmap.org", "c.tile.openstreetmap.org", "tile.openstreetmap.org"]);
 const PRIVATE_PREFIXES = [
   "/dashboard",
