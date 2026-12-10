@@ -167,6 +167,7 @@ type RegisterType = "interior" | "surface";
 type ResultStatusFilter = "all" | "with" | "without";
 type SampleLifecycleFilter = "all" | SampleStatus;
 type SyncStatusFilter = "all" | "pending" | "synced";
+type SampleOrder = "newest" | "oldest";
 type RecentRecordsView = "records" | "batches";
 type ModalKind =
   | "element"
@@ -258,6 +259,7 @@ type SampleTableRow = {
   status: SampleStatus;
   priority: SamplePriority;
   sampledAt?: string | null;
+  createdAt?: string | null;
   objectiveName: string;
   location: string;
   place: SamplePlace;
@@ -1478,6 +1480,7 @@ function ExploracionesRegisterPage({ sampleCategory }: { sampleCategory: SampleC
   const [resultStatusFilter, setResultStatusFilter] = useState<ResultStatusFilter>("all");
   const [sampleStatusFilter, setSampleStatusFilter] = useState<SampleLifecycleFilter>("all");
   const [syncStatusFilter, setSyncStatusFilter] = useState<SyncStatusFilter>("all");
+  const [sampleOrder, setSampleOrder] = useState<SampleOrder>("newest");
   const [onlyMine, setOnlyMine] = useState(false);
   const [dispatchForm, setDispatchForm] = useState<DispatchForm>(() => initialDispatchForm());
   const [dispatchItems, setDispatchItems] = useState<DispatchDraftItem[]>([]);
@@ -1954,6 +1957,7 @@ function ExploracionesRegisterPage({ sampleCategory }: { sampleCategory: SampleC
       status: ((item.payload as any).status ?? "REGISTERED") as SampleStatus,
       priority: ((item.payload as any).priority ?? "NORMAL") as SamplePriority,
       sampledAt: item.payload.sampledAt,
+      createdAt: item.createdAt,
       objectiveName: "-",
       location: item.module === "interior" ? "Interior Mina" : "Superficie",
       place: getLaborPlace(
@@ -1984,6 +1988,7 @@ function ExploracionesRegisterPage({ sampleCategory }: { sampleCategory: SampleC
         status: sample.status ?? "REGISTERED",
         priority: sample.priority ?? "NORMAL",
         sampledAt: sample.sampledAt,
+        createdAt: (sample as { createdAt?: string | null }).createdAt ?? null,
         objectiveName: (isInterior ? interiorSample.objective?.name : surfaceSample.objective?.name) ?? "-",
         location: isInterior ? getLaborPath(interiorSample.labor) || "-" : getLaborPath(surfaceSample.labor) || "-",
         place: getLaborPlace(isInterior ? interiorSample.labor : surfaceSample.labor),
@@ -2023,13 +2028,13 @@ function ExploracionesRegisterPage({ sampleCategory }: { sampleCategory: SampleC
         );
       })
       .sort((left, right) => {
-        const statusDiff = SAMPLE_STATUS_WEIGHT[right.status] - SAMPLE_STATUS_WEIGHT[left.status];
-        if (statusDiff !== 0) return statusDiff;
-        const priorityDiff = PRIORITY_WEIGHT[right.priority] - PRIORITY_WEIGHT[left.priority];
-        if (priorityDiff !== 0) return priorityDiff;
-        const leftDate = left.sampledAt ? new Date(left.sampledAt).getTime() : 0;
-        const rightDate = right.sampledAt ? new Date(right.sampledAt).getTime() : 0;
-        return rightDate - leftDate;
+        // Orden por fecha en que se agregó el registro (la fecha de la muestra desempata y reemplaza si falta).
+        const added = (row: SampleTableRow) => {
+          const time = new Date(row.createdAt ?? row.sampledAt ?? 0).getTime();
+          return Number.isFinite(time) ? time : 0;
+        };
+        const diff = added(right) - added(left);
+        return sampleOrder === "oldest" ? -diff : diff;
       });
   }, [
     elements,
@@ -2042,6 +2047,7 @@ function ExploracionesRegisterPage({ sampleCategory }: { sampleCategory: SampleC
     resultStatusFilter,
     sampleStatusFilter,
     syncStatusFilter,
+    sampleOrder,
     sampleCategory,
     search,
     user?.nombre
@@ -4096,12 +4102,14 @@ function ExploracionesRegisterPage({ sampleCategory }: { sampleCategory: SampleC
         resultStatusFilter={resultStatusFilter}
         sampleStatusFilter={sampleStatusFilter}
         syncStatusFilter={syncStatusFilter}
+        sampleOrder={sampleOrder}
         onlyMine={onlyMine}
         onSearch={setSearch}
         onPriorityFilterChange={setPriorityFilter}
         onResultStatusFilterChange={setResultStatusFilter}
         onSampleStatusFilterChange={setSampleStatusFilter}
         onSyncStatusFilterChange={setSyncStatusFilter}
+        onSampleOrderChange={setSampleOrder}
         onOnlyMineChange={setOnlyMine}
         onEdit={startEdit}
         onPrintVoucher={handlePrintVoucher}
@@ -5127,6 +5135,7 @@ function SamplesTable({
   resultStatusFilter,
   sampleStatusFilter,
   syncStatusFilter,
+  sampleOrder,
   onlyMine,
   currentUser,
   onSearch,
@@ -5134,6 +5143,7 @@ function SamplesTable({
   onResultStatusFilterChange,
   onSampleStatusFilterChange,
   onSyncStatusFilterChange,
+  onSampleOrderChange,
   onOnlyMineChange,
   onEdit,
   onPrintVoucher,
@@ -5149,6 +5159,7 @@ function SamplesTable({
   resultStatusFilter: ResultStatusFilter;
   sampleStatusFilter: SampleLifecycleFilter;
   syncStatusFilter: SyncStatusFilter;
+  sampleOrder: SampleOrder;
   onlyMine: boolean;
   currentUser?: { id: number | string; role?: string };
   onSearch: (value: string) => void;
@@ -5156,6 +5167,7 @@ function SamplesTable({
   onResultStatusFilterChange: (value: ResultStatusFilter) => void;
   onSampleStatusFilterChange: (value: SampleLifecycleFilter) => void;
   onSyncStatusFilterChange: (value: SyncStatusFilter) => void;
+  onSampleOrderChange: (value: SampleOrder) => void;
   onOnlyMineChange: (value: boolean) => void;
   onEdit: (row: SampleTableRow) => void;
   onPrintVoucher: (row: SampleTableRow) => void;
@@ -5319,6 +5331,15 @@ function SamplesTable({
               <option value="all">Sincronización</option>
               <option value="pending">Pendientes sync</option>
               <option value="synced">Sincronizados</option>
+            </select>
+            <select
+              className={`${fieldClass} w-full py-2 sm:w-48`}
+              value={sampleOrder}
+              onChange={(event) => onSampleOrderChange(event.target.value as SampleOrder)}
+              aria-label="Orden por fecha de registro"
+            >
+              <option value="newest">Más recientes primero</option>
+              <option value="oldest">Más antiguos primero</option>
             </select>
             <button
               type="button"
