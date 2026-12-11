@@ -536,9 +536,12 @@ function labelOptions(items: Array<{ id: string; name: string; abbreviation?: st
 function elementOptions(items: ElementCatalogItem[]) {
   const unique = new Map<string, { id: string; label: string; searchText: string }>();
   // El elemento de fabrica (ID temporal) no se ofrece si el sistema ya tiene el mismo: al guardar fallaria.
-  const realKeys = new Set(items.filter((item) => isUuid(item.id)).map((item) => elementCanonicalKey(item)));
+  // Un mismo elemento con otra unidad (ej. Ag en g/t y Ag en DM) si se ofrece por separado.
+  const realKeys = new Set(
+    items.filter((item) => isUuid(item.id)).map((item) => `${elementCanonicalKey(item)}|${(item.defaultUnit ?? "").trim().toLowerCase()}`)
+  );
   items.forEach((item) => {
-    if (!isUuid(item.id) && realKeys.has(elementCanonicalKey(item))) return;
+    if (!isUuid(item.id) && realKeys.has(`${elementCanonicalKey(item)}|${(item.defaultUnit ?? "").trim().toLowerCase()}`)) return;
     const key = `${item.symbol}|${item.defaultUnit ?? ""}`.toLowerCase();
     if (unique.has(key)) return;
     unique.set(key, {
@@ -2808,7 +2811,9 @@ function ExploracionesRegisterPage({ sampleCategory }: { sampleCategory: SampleC
       if (!row.elementId || isUuid(row.elementId) || map.has(row.elementId)) continue;
       const local = elements.find((item) => item.id === row.elementId);
       if (!local) continue;
-      const real = dispatchElements.find((item) => elementCanonicalKey(item) === elementCanonicalKey(local));
+      const sameElement = elements.filter((item) => isUuid(item.id) && elementCanonicalKey(item) === elementCanonicalKey(local));
+      const unitOf = (item: ElementCatalogItem) => (item.defaultUnit ?? "").trim().toLowerCase();
+      const real = sameElement.find((item) => unitOf(item) === unitOf(local)) ?? sameElement[0];
       if (real) {
         map.set(row.elementId, real.id);
       } else if (navigator.onLine) {

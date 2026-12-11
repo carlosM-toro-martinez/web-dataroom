@@ -448,6 +448,9 @@ function findExistingCatalog(
     if (catalog.module !== action.module || catalog.entity !== action.entity) return false;
 
     if (action.entity === "element") {
+      // Mismo simbolo con otra unidad es otro elemento (ej. Ag en g/t y Ag en %): no se funden.
+      const unit = (value: unknown) => normalizeCatalogText(value).replace(/\s+/g, "");
+      if (unit(catalog.defaultUnit) !== unit(source.defaultUnit)) return false;
       return sameCatalogValue(catalog.symbol, source.symbol) || sameCatalogValue(catalog.name, source.name);
     }
 
@@ -509,6 +512,7 @@ function findExistingCatalogForLocalCatalog(
       name: localCatalog.name,
       abbreviation: localCatalog.abbreviation,
       symbol: localCatalog.symbol,
+      defaultUnit: localCatalog.defaultUnit,
       interiorAreaId: localCatalog.parentLocalId ?? localCatalog.parentRemoteId,
       interiorLevelId: localCatalog.parentLocalId ?? localCatalog.parentRemoteId,
       surfaceAreaId: localCatalog.parentLocalId ?? localCatalog.parentRemoteId,
@@ -707,9 +711,11 @@ async function resolveElementIds(payload: Record<string, unknown>, ctx: SyncCont
       throw new Error(`El elemento de un resultado (ID temporal ${elementId}) no se encontro en este equipo. Edita la muestra y vuelve a elegir el elemento.`);
     }
     const key = elementKey({ name: local.name, symbol: local.symbol });
-    const real = ctx.catalogs.find(
+    const sameElement = ctx.catalogs.filter(
       (item) => item.entity === "element" && item.remoteId && isUuid(item.remoteId) && elementKey({ name: item.name, symbol: item.symbol }) === key
     );
+    const unit = (value?: string) => (value ?? "").trim().toLowerCase().replace(/\s+/g, "");
+    const real = sameElement.find((item) => unit(item.defaultUnit) === unit(local.defaultUnit)) ?? sameElement[0];
     let remoteId = real?.remoteId;
     if (!remoteId) {
       try {
