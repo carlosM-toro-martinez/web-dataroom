@@ -107,6 +107,7 @@ import {
   getInteriorLaboratories,
   getInteriorLevels,
   getInteriorObjectives,
+  createSharedElement,
   getSharedElements,
   getSurfaceAreas,
   getSurfaceDispatches,
@@ -534,7 +535,10 @@ function labelOptions(items: Array<{ id: string; name: string; abbreviation?: st
 
 function elementOptions(items: ElementCatalogItem[]) {
   const unique = new Map<string, { id: string; label: string; searchText: string }>();
+  // El elemento de fabrica (ID temporal) no se ofrece si el sistema ya tiene el mismo: al guardar fallaria.
+  const realKeys = new Set(items.filter((item) => isUuid(item.id)).map((item) => elementCanonicalKey(item)));
   items.forEach((item) => {
+    if (!isUuid(item.id) && realKeys.has(elementCanonicalKey(item))) return;
     const key = `${item.symbol}|${item.defaultUnit ?? ""}`.toLowerCase();
     if (unique.has(key)) return;
     unique.set(key, {
@@ -1479,6 +1483,7 @@ function ExploracionesRegisterPage({ sampleCategory }: { sampleCategory: SampleC
   const [priorityFilter, setPriorityFilter] = useState<SamplePriority | "">("");
   const [resultStatusFilter, setResultStatusFilter] = useState<ResultStatusFilter>("all");
   const [sampleStatusFilter, setSampleStatusFilter] = useState<SampleLifecycleFilter>("all");
+  const realElementIds = useRef(new Map<string, string>());
   const [syncStatusFilter, setSyncStatusFilter] = useState<SyncStatusFilter>("all");
   const [sampleOrder, setSampleOrder] = useState<SampleOrder>("newest");
   const [onlyMine, setOnlyMine] = useState(false);
@@ -2795,9 +2800,33 @@ function ExploracionesRegisterPage({ sampleCategory }: { sampleCategory: SampleC
     setCatalogForm(initialCatalogForm());
   }
 
+  // Cambia los elementos con ID temporal (los de fabrica «Au», «Ag»...) por los reales del sistema; si el sistema aun
+  // no tiene alguno (ej. Zn) y hay internet, lo crea. Sin internet se deja y se resuelve al sincronizar.
+  async function realizeResultElements() {
+    const map = new Map<string, string>();
+    for (const row of results) {
+      if (!row.elementId || isUuid(row.elementId) || map.has(row.elementId)) continue;
+      const local = elements.find((item) => item.id === row.elementId);
+      if (!local) continue;
+      const real = dispatchElements.find((item) => elementCanonicalKey(item) === elementCanonicalKey(local));
+      if (real) {
+        map.set(row.elementId, real.id);
+      } else if (navigator.onLine) {
+        const created = await createSharedElement({
+          name: local.name,
+          symbol: local.symbol,
+          ...(local.defaultUnit ? { defaultUnit: local.defaultUnit } : {})
+        });
+        map.set(row.elementId, created.id);
+        void remoteElements.refetch();
+      }
+    }
+    realElementIds.current = map;
+  }
+
   function buildResultPayload(row: ResultRow) {
     return {
-      elementId: row.elementId,
+      elementId: realElementIds.current.get(row.elementId) ?? row.elementId,
       value: toNumber(row.value, "El valor del resultado"),
       unit: row.unit.trim() || undefined,
       qualifier: row.qualifier.trim() || undefined
@@ -3033,6 +3062,7 @@ function ExploracionesRegisterPage({ sampleCategory }: { sampleCategory: SampleC
             labAssignments?: ReturnType<typeof buildSurfaceLabAssignmentsPayload>;
           });
 
+      await realizeResultElements();
       if (registerType === "interior") {
         if (!validateInteriorLocationSelection()) return;
         const labAssignments = buildInteriorLabAssignmentsPayload();

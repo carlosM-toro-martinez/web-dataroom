@@ -1,4 +1,5 @@
 import { ApiError } from "@/shared/api/core/apiError";
+import { elementKey } from "@/features/exploraciones/lib/elementKey";
 import {
   createInteriorArea,
   createInteriorLabor,
@@ -691,11 +692,71 @@ function placeFromSampleName(name: unknown) {
   return { area: parts[0]!, level: parts[1]!, labor: parts.slice(2, -1).join(" - ") };
 }
 
+// Los resultados traen el elemento por su ID. Si es uno temporal (el de fabrica «seed-element-au» o uno creado sin
+// internet), se cambia por el real del sistema (mismo elemento por simbolo/nombre) y, si no existe, se crea.
+async function resolveElementIds(payload: Record<string, unknown>, ctx: SyncContext) {
+  const assignments = payload.labAssignments;
+  if (!Array.isArray(assignments)) return payload;
+  const resolved = new Map<string, string>();
+  const resolve = async (elementId: string) => {
+    if (isUuid(elementId)) return elementId;
+    const cached = resolved.get(elementId) ?? ctx.idMap.get(elementId);
+    if (cached) return cached;
+    const local = ctx.catalogs.find((item) => item.entity === "element" && (item.localId === elementId || item.remoteId === elementId));
+    if (!local) {
+      throw new Error(`El elemento de un resultado (ID temporal ${elementId}) no se encontro en este equipo. Edita la muestra y vuelve a elegir el elemento.`);
+    }
+    const key = elementKey({ name: local.name, symbol: local.symbol });
+    const real = ctx.catalogs.find(
+      (item) => item.entity === "element" && item.remoteId && isUuid(item.remoteId) && elementKey({ name: item.name, symbol: item.symbol }) === key
+    );
+    let remoteId = real?.remoteId;
+    if (!remoteId) {
+      try {
+        const created = await createSharedElement({
+          name: local.name,
+          symbol: local.symbol ?? local.name,
+          ...(local.defaultUnit ? { defaultUnit: local.defaultUnit } : {})
+        });
+        remoteId = created?.id;
+      } catch (error) {
+        if (isConnectivityIssue(error)) throw error;
+        throw new Error(`No se pudo crear el elemento «${local.symbol ?? local.name}» en el sistema: ${toErrorMessage(error)}`);
+      }
+      if (remoteId) {
+        ctx.catalogs.push({
+          localId: `cache-element-${remoteId}`, remoteId, module: "shared", entity: "element", name: local.name,
+          symbol: local.symbol, defaultUnit: local.defaultUnit, synced: true,
+          createdAt: new Date().toISOString(), updatedAt: new Date().toISOString()
+        });
+      }
+    }
+    if (!remoteId) throw new Error(`No se pudo ubicar el elemento «${local.symbol ?? local.name}» en el sistema.`);
+    resolved.set(elementId, remoteId);
+    return remoteId;
+  };
+  const next = [];
+  for (const assignment of assignments) {
+    const entry = { ...(assignment as Record<string, unknown>) };
+    if (Array.isArray(entry.results)) {
+      const rows = [];
+      for (const row of entry.results) {
+        const item = { ...(row as Record<string, unknown>) };
+        if (typeof item.elementId === "string") item.elementId = await resolve(item.elementId);
+        rows.push(item);
+      }
+      entry.results = rows;
+    }
+    next.push(entry);
+  }
+  return { ...payload, labAssignments: next };
+}
+
 // Una muestra cuya labor se creo sin internet viaja con los NOMBRES de area, nivel y labor: el servidor las busca
 // y, si no existen, las crea en la misma peticion. Asi el servidor decide y el error que se ve es el suyo.
 async function resolveSampleReferences(action: OfflineProposalAction, payload: ProposalPayload, ctx: SyncContext) {
   if (action.entity !== "sample" || (action.module !== "interior" && action.module !== "surface")) return payload;
-  const next = { ...(payload as Record<string, unknown>) };
+  const next = await resolveElementIds({ ...(payload as Record<string, unknown>) }, ctx);
   const laborField = action.module === "interior" ? "interiorLaborId" : "surfaceLaborId";
   const current = next[laborField];
   if (!isLocalOnlyId(current)) return next as ProposalPayload;
