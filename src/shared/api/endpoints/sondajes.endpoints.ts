@@ -1,6 +1,8 @@
 // Módulo Sondajes (perforaciones en curso). Backend: /api/drilling
 export const sondajesEndpoints = {
   summary: "/api/drilling/summary",
+  activity: "/api/drilling/activity",
+  progress: "/api/drilling/progress",
   contractors: "/api/drilling/contractors",
   contractorById: (id: string) => `/api/drilling/contractors/${id}`,
   rigs: "/api/drilling/rigs",

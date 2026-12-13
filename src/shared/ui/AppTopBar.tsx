@@ -24,6 +24,7 @@ import { useAuth } from "@/features/auth/context/AuthContext";
 import { useTheme } from "@/shared/theme/ThemeProvider";
 import { UserRouteMenu } from "@/shared/ui/UserRouteMenu";
 import { ParteDiarioLink } from "@/shared/ui/ParteDiarioLink";
+import { ActivityBell } from "@/features/sondajes/components/ActivityBell";
 import { homePathFor, type PermissionModule } from "@/features/auth/lib/permissions";
 import { PAGE_CONTAINER } from "@/shared/ui/pageLayout";
 
@@ -173,6 +174,7 @@ export function AppTopBar() {
         </nav>
 
         <div className="ml-auto flex items-center gap-1.5">
+          {can("avisosSondajes") ? <ActivityBell /> : null}
           <button
             type="button"
             onClick={() => setMode(dark ? "light" : "dark")}

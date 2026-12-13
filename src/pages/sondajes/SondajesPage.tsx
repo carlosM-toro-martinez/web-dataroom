@@ -51,6 +51,7 @@ import {
 } from "@/features/sondajes/model/sondajes.schema";
 import { HOLE_STATUS_META, HoleStatusMenu, StatusProgressBar } from "@/features/sondajes/components/HoleStatus";
 import { HoleFormModal } from "@/features/sondajes/components/HoleFormModal";
+import { DrillingProgress } from "@/features/sondajes/components/DrillingProgress";
 import { ObservationTag } from "@/features/sondajes/components/ObservationTag";
 import { countByHole, useObservationsQuery } from "@/features/sondajes/lib/observations";
 import { HoleDetailModal } from "@/features/sondajes/components/HoleDetailModal";
@@ -398,6 +399,8 @@ export function SondajesPage() {
           </div>
         ))}
       </section>
+
+      {can("avanceSondajes") ? <DrillingProgress /> : null}
 
       {/* Programas */}
       <section className="flex gap-3 overflow-x-auto pb-1">

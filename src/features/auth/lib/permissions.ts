@@ -8,6 +8,8 @@ export type PermissionModule =
   | "despachos"
   | "sondajes"
   | "geologiaSondajes"
+  | "avisosSondajes"
+  | "avanceSondajes"
   | "analisisMuestras"
   | "misAnalisisMuestras"
   | "elementos"
