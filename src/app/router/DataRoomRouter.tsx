@@ -27,6 +27,7 @@ const AuditPage = lazy(() => import("@/pages/audit/AuditPage").then((module) => 
 const VoiceTestPage = lazy(() => import("@/pages/sondajes/VoiceTestPage").then((module) => ({ default: module.VoiceTestPage })));
 const DailyReportPage = lazy(() => import("@/pages/sondajes/DailyReportPage").then((module) => ({ default: module.DailyReportPage })));
 const BoxPhotosPage = lazy(() => import("@/pages/sondajes/BoxPhotosPage").then((module) => ({ default: module.BoxPhotosPage })));
+const SondajesBetaPage = lazy(() => import("@/pages/sondajes/SondajesBetaPage").then((module) => ({ default: module.SondajesBetaPage })));
 const SondajesHolePage = lazy(() => import("@/pages/sondajes/SondajesHolePage").then((module) => ({ default: module.SondajesHolePage })));
 import { ProtectedRoute } from "@/app/router/guards/ProtectedRoute";
 import { PublicOnlyRoute } from "@/app/router/guards/PublicOnlyRoute";
@@ -98,6 +99,7 @@ export function DataRoomRouter() {
 
           <Route element={<SondajesRoute />}>
             <Route path="/sondajes" element={<SondajesPage />} />
+            <Route path="/sondajes/beta" element={<SondajesBetaPage />} />
             <Route path="/sondajes/pozos/:holeId" element={<SondajesHolePage />} />
             <Route path="/sondajes/prueba-voz" element={<VoiceTestPage />} />
             <Route path="/sondajes/fotos-cajas" element={<BoxPhotosPage />} />

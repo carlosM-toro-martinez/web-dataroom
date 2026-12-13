@@ -361,6 +361,7 @@ export function SondajesPage() {
               label="Experimental"
               icon={<FlaskConical size={16} />}
               items={[
+                { key: "beta", label: "Gráficas, mapa y Leapfrog (beta)", icon: <Layers size={16} />, onClick: () => navigate("/sondajes/beta") },
                 { key: "boxphotos", label: "Fotos de cajas con lectura automática", icon: <ScanText size={16} />, onClick: () => navigate("/sondajes/fotos-cajas") },
                 { key: "daily", label: "Reporte diario completo (Excel)", icon: <FileSpreadsheet size={16} />, onClick: () => navigate("/sondajes/reporte-completo") },
                 { key: "voice", label: "Logueo y prueba de voz", icon: <Mic size={16} />, onClick: () => navigate("/sondajes/prueba-voz") }

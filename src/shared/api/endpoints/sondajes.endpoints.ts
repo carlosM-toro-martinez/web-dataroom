@@ -3,6 +3,8 @@ export const sondajesEndpoints = {
   summary: "/api/drilling/summary",
   activity: "/api/drilling/activity",
   progress: "/api/drilling/progress",
+  analysis: "/api/drilling/analysis",
+  historic: "/api/drilling/analysis/historic",
   contractors: "/api/drilling/contractors",
   contractorById: (id: string) => `/api/drilling/contractors/${id}`,
   rigs: "/api/drilling/rigs",
