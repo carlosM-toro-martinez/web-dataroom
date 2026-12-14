@@ -3,6 +3,7 @@ export const sondajesEndpoints = {
   summary: "/api/drilling/summary",
   activity: "/api/drilling/activity",
   progress: "/api/drilling/progress",
+  realDepth: (holeId: string) => `/api/drilling/holes/${holeId}/real-depth`,
   analysis: "/api/drilling/analysis",
   historic: "/api/drilling/analysis/historic",
   contractors: "/api/drilling/contractors",

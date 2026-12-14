@@ -31,6 +31,10 @@ export type HoleProgress = {
   code: string;
   status: string;
   drilled: number;
+  realDepth: number | null;
+  realDepthAt: string | null;
+  realDepthBy: string | null;
+  shiftDepth: number;
   logged: number;
   geologyDepth: number;
   lastLoggedAt: string | null;
@@ -38,6 +42,10 @@ export type HoleProgress = {
 
 export async function getDrillingActivity() {
   return list<DrillingActivity>((await httpClient.get(endpoints.activity)).data);
+}
+
+export async function setRealDepth(holeId: string, depth: number | null) {
+  await httpClient.patch(endpoints.realDepth(holeId), { depth });
 }
 
 export async function getDrillingProgress() {
