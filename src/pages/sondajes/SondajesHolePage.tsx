@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -81,6 +81,9 @@ export function SondajesHolePage() {
   const canDrilling = can("sondajes");
   const canGeology = can("geologiaSondajes");
   const [searchParams] = useSearchParams();
+  // Si se llegó desde la revisión de datos, se guarda el camino de vuelta.
+  const location = useLocation();
+  const [back] = useState(() => (location.state as { back?: string } | null)?.back ?? null);
   const [section, setSection] = useState<"drilling" | "geology">(canGeology && (!canDrilling || searchParams.get("section") === "geology") ? "geology" : "drilling");
   const holesQuery = useDrillingHolesQuery();
   const campaignsQuery = useDrillingCampaignsQuery();
@@ -227,6 +230,12 @@ export function SondajesHolePage() {
           <ArrowLeft size={15} />
           Programas
         </Link>
+        {back ? (
+          <Link to={back} className={`${secondaryButton} mr-auto shrink-0`}>
+            <ArrowLeft size={15} />
+            Volver a la revisión
+          </Link>
+        ) : null}
         <div className="flex flex-wrap items-center gap-3">
         {canDrilling && canGeology ? (
             <div className="inline-flex rounded-2xl border border-[var(--color-border-soft)] bg-[var(--color-surface-container-low)] p-1 shadow-sm">

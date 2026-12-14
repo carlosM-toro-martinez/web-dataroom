@@ -126,6 +126,17 @@ export function GeologyPanel({ hole, campaign }: { hole: DrillingHole; campaign?
     }
   }, [requestedReport, reports, reportsQuery.isFetched]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // «tramo=52_53»: viene de la revisión de datos.
+  const [focusFrom, focusTo] = (searchParams.get("tramo") ?? "").split("_").map(Number);
+  const focus = searchParams.get("tramo") ? { from: focusFrom, to: focusTo } : null;
+  const clearFocus = () => {
+    const next = new URLSearchParams(searchParams);
+    next.delete("tramo");
+    next.delete("tab");
+    next.delete("section");
+    setSearchParams(next, { replace: true });
+  };
+
   const viewing = viewId ? reports.find((report) => report.id === viewId) ?? null : null;
   const busy = saveReport.isPending || saveLog.isPending || addPhotos.isPending || sync.isSyncing;
 
@@ -324,6 +335,8 @@ export function GeologyPanel({ hole, campaign }: { hole: DrillingHole; campaign?
           canImport={can("geologiaSondajes", "create")}
           onSave={submitLog}
           onImport={() => setImportOpen(true)}
+          focus={focus}
+          onFocused={clearFocus}
         />
       ) : (
         <>

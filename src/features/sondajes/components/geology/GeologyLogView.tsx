@@ -27,7 +27,9 @@ export function GeologyLogView({
   canEdit,
   canImport,
   onSave,
-  onImport
+  onImport,
+  focus,
+  onFocused
 }: {
   log: LogState;
   plannedDepth: number | null;
@@ -35,6 +37,9 @@ export function GeologyLogView({
   canImport: boolean;
   onSave: (rows: LogInterval[], message: { ok: string; offline: string }) => Promise<void>;
   onImport: () => void;
+  // Tramo pedido desde la revisión: se resalta y se abre.
+  focus?: { from: number; to: number } | null;
+  onFocused?: () => void;
 }) {
   const rows = log.rows;
   const [lithFilter, setLithFilter] = useState<string | null>(null);
@@ -64,6 +69,17 @@ export function GeologyLogView({
     if (selected === null) return;
     tableRef.current?.querySelector(`[data-row="${selected}"]`)?.scrollIntoView({ block: "nearest", behavior: "smooth" });
   }, [selected]);
+
+  useEffect(() => {
+    if (!focus) return;
+    const index = rows.findIndex((row) => Math.abs(row.fromDepth - focus.from) < 0.001 && Math.abs(row.toDepth - focus.to) < 0.001);
+    if (index < 0) return;
+    setLithFilter(null);
+    setSearch("");
+    setSelected(index);
+    setEditing({ index, row: rows[index] });
+    onFocused?.();
+  }, [focus?.from, focus?.to, rows]); // eslint-disable-line react-hooks/exhaustive-deps
 
   async function saveRow(row: LogInterval, index: number | null) {
     const next = index === null ? [...rows, row] : rows.map((item, position) => (position === index ? row : item));

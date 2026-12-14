@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { getDrillingAnalysis, getHistoricDrilling } from "@/features/sondajes/api/analysisApi";
@@ -15,7 +15,10 @@ const TABS = [
 
 export function SondajesBetaPage() {
   const { can } = useAuth();
-  const [tab, setTab] = useState<(typeof TABS)[number]["key"]>("columna");
+  // La pestaña va en la dirección para que «Atrás» regrese a la misma.
+  const [params, setParams] = useSearchParams();
+  const tab = TABS.find((item) => item.key === params.get("vista"))?.key ?? "columna";
+  const setTab = (key: string) => setParams({ vista: key }, { replace: true });
   const query = useQuery({ queryKey: ["sondajes", "analysis"], queryFn: getDrillingAnalysis, retry: false });
   // Las perforaciones anteriores solo se piden si el rol puede ver el Data Room.
   const historic = useQuery({ queryKey: ["sondajes", "historic"], queryFn: getHistoricDrilling, enabled: can("dataRoom"), retry: false });

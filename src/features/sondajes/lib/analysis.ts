@@ -41,65 +41,76 @@ export function workedHoles(data: AnalysisData): AnalysisHole[] {
 
 // ─── Revisión antes de exportar ──────────────────────────────────────────────
 // Avisa lo que hay que mirar. No corrige nada.
-export type ReviewIssue = { level: "error" | "aviso"; hole: string | null; text: string };
+// Dónde se corrige cada cosa. «survey» todavía no tiene pantalla.
+export type ReviewTarget =
+  | { kind: "tramo"; holeId: string; from: number; to: number }
+  | { kind: "logueo" | "reportes" | "perforacion" | "pozo"; holeId: string }
+  | { kind: "survey" };
+export type ReviewPlace = { code: string; hole: string; holeId: string; from: number; to: number };
+export type ReviewIssue = { level: "error" | "aviso"; hole: string | null; text: string; target?: ReviewTarget; places?: ReviewPlace[] };
 
 export function reviewData(data: AnalysisData): ReviewIssue[] {
   const issues: ReviewIssue[] = [];
   const logged = intervalsByHole(data);
   const surveyed = new Set(data.surveys.map((survey) => survey.holeId));
-  const spellings = new Map<string, Set<string>>();
-  const note = (kind: string, code: string | null | undefined) => {
+  const spellings = new Map<string, ReviewPlace[]>();
+  const note = (kind: string, code: string | null | undefined, hole: AnalysisHole, item: AnalysisInterval) => {
     if (!code) return;
     const key = `${kind}|${code.toLowerCase().replace(/[^a-z0-9]/g, "")}`;
-    spellings.set(key, (spellings.get(key) ?? new Set()).add(code));
+    const list = spellings.get(key) ?? [];
+    list.push({ code, hole: hole.code, holeId: hole.id, from: item.fromDepth, to: item.toDepth });
+    spellings.set(key, list);
   };
 
   for (const hole of workedHoles(data)) {
-    const add = (level: ReviewIssue["level"], text: string) => issues.push({ level, hole: hole.code, text });
+    const add = (level: ReviewIssue["level"], text: string, target: ReviewTarget) => issues.push({ level, hole: hole.code, text, target });
+    const holeId = hole.id;
     const intervals = logged.get(hole.id) ?? [];
 
-    if (hole.east === null || hole.north === null) add("error", "No tiene coordenadas: no se puede ubicar en el mapa ni en Leapfrog.");
-    else if (hole.collarSource === "programada") add("aviso", "Se exportan las coordenadas programadas; falta la ubicación real.");
-    if (hole.elevation === null) add("aviso", "No tiene cota (altura).");
-    if (hole.azimuth === null || hole.dip === null) add("error", "No tiene azimut o inclinación.");
-    if (!surveyed.has(hole.id)) add("aviso", "Sin mediciones de desvío: se exporta como una recta.");
+    if (hole.east === null || hole.north === null) add("error", "No tiene coordenadas: no se puede ubicar en el mapa ni en Leapfrog.", { kind: "pozo", holeId });
+    else if (hole.collarSource === "programada") add("aviso", "Se exportan las coordenadas programadas; falta la ubicación real.", { kind: "reportes", holeId });
+    if (hole.elevation === null) add("aviso", "No tiene cota (altura).", { kind: "pozo", holeId });
+    if (hole.azimuth === null || hole.dip === null) add("error", "No tiene azimut o inclinación.", { kind: "pozo", holeId });
+    if (!surveyed.has(hole.id)) add("aviso", "Sin mediciones de desvío: se exporta como una recta.", { kind: "survey" });
     if (hole.collarSource === "reporte" && hole.plannedEast !== null && hole.plannedNorth !== null && hole.east !== null && hole.north !== null) {
       const distance = Math.hypot(hole.east - hole.plannedEast, hole.north - hole.plannedNorth);
-      if (distance > 50) add("aviso", `La ubicación real está a ${Math.round(distance)} m de la programada: confirmar.`);
+      if (distance > 50) add("aviso", `La ubicación real está a ${Math.round(distance)} m de la programada: confirmar.`, { kind: "reportes", holeId });
     }
 
     let previous = 0;
     for (const item of intervals) {
       const range = `${round(item.fromDepth)}–${round(item.toDepth)} m`;
-      if (item.toDepth - item.fromDepth < EPSILON) add("error", `Tramo ${range}: el final no es mayor que el inicio.`);
-      if (item.fromDepth < previous - EPSILON) add("error", `Tramo ${range}: se encima con el anterior.`);
-      else if (item.fromDepth > previous + EPSILON && previous > 0) add("aviso", `Falta loguear de ${round(previous)} a ${round(item.fromDepth)} m.`);
+      const here: ReviewTarget = { kind: "tramo", holeId, from: item.fromDepth, to: item.toDepth };
+      if (item.toDepth - item.fromDepth < EPSILON) add("error", `Tramo ${range}: el final no es mayor que el inicio.`, here);
+      if (item.fromDepth < previous - EPSILON) add("error", `Tramo ${range}: se encima con el anterior.`, here);
+      else if (item.fromDepth > previous + EPSILON && previous > 0) add("aviso", `Falta loguear de ${round(previous)} a ${round(item.fromDepth)} m.`, here);
       previous = Math.max(previous, item.toDepth);
-      if (!item.lithology) add("aviso", `Tramo ${range}: sin tipo de roca.`);
-      note("roca", item.lithology);
-      note("alteración", item.alteration1);
-      note("alteración", item.alteration2);
+      if (!item.lithology) add("aviso", `Tramo ${range}: sin tipo de roca.`, here);
+      note("roca", item.lithology, hole, item);
+      note("alteración", item.alteration1, hole, item);
+      note("alteración", item.alteration2, hole, item);
       const seen = new Set<string>();
       for (const mineral of item.minerals ?? []) {
         const code = mineral.mineral ?? "";
-        note("mineral", code);
+        note("mineral", code, hole, item);
         // El mismo mineral puede ir dos veces si está de dos formas; con la misma forma parece repetido.
         const key = `${code}|${mineral.style ?? ""}`;
-        if (code && seen.has(key)) add("aviso", `Tramo ${range}: el mineral ${code} está anotado dos veces con la misma forma.`);
+        if (code && seen.has(key)) add("aviso", `Tramo ${range}: el mineral ${code} está anotado dos veces con la misma forma.`, here);
         seen.add(key);
         if (mineral.pct !== null && mineral.pct !== undefined && mineral.pct !== "" && parsePct(mineral.pct) === null) {
-          add("aviso", `Tramo ${range}: porcentaje «${mineral.pct}» de ${code} no es un número.`);
+          add("aviso", `Tramo ${range}: porcentaje «${mineral.pct}» de ${code} no es un número.`, here);
         }
       }
     }
 
     const depth = loggedDepth(intervals);
-    if (hole.drilledDepth > 0 && depth > hole.drilledDepth + 0.5) add("aviso", `El logueo llega a ${round(depth)} m, más que lo perforado (${round(hole.drilledDepth)} m).`);
-    if (hole.drilledDepth - depth >= 1) add("aviso", `Perforado ${round(hole.drilledDepth)} m, logueado ${round(depth)} m.`);
+    if (hole.drilledDepth > 0 && depth > hole.drilledDepth + 0.5) add("aviso", `El logueo llega a ${round(depth)} m, más que lo perforado (${round(hole.drilledDepth)} m).`, { kind: "perforacion", holeId });
+    if (hole.drilledDepth - depth >= 1) add("aviso", `Perforado ${round(hole.drilledDepth)} m, logueado ${round(depth)} m.`, { kind: "logueo", holeId });
   }
 
-  for (const [key, codes] of spellings) {
-    if (codes.size > 1) issues.push({ level: "aviso", hole: null, text: `Código de ${key.split("|")[0]} escrito de varias formas: ${[...codes].join(" / ")}.` });
+  for (const [key, places] of spellings) {
+    const codes = [...new Set(places.map((place) => place.code))];
+    if (codes.length > 1) issues.push({ level: "aviso", hole: null, text: `Código de ${key.split("|")[0]} escrito de varias formas: ${codes.join(" / ")}.`, places });
   }
   return issues.sort((a, b) => Number(a.level === "aviso") - Number(b.level === "aviso") || (a.hole ?? "").localeCompare(b.hole ?? ""));
 }
